@@ -64,6 +64,20 @@
       "when": 1795569135633,
       "tag": "0008_rls_masters",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795597423083,
+      "tag": "0009_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795597425317,
+      "tag": "0010_rls_catalog",
+      "breakpoints": true
     }
   ]
 }

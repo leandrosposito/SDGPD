@@ -4,12 +4,15 @@ import type { Database, TenantTx } from '../../src/db/database.ts'
 import { newId } from '../../src/db/ids.ts'
 import {
   branches,
+  clients,
   companies,
   documentCounters,
   drivers,
   idempotencyKeys,
   loginAttempts,
   motivos,
+  priceLists,
+  products,
   refreshTokens,
   rolePermissions,
   roles,
@@ -75,6 +78,9 @@ export async function removeTestCompany(db: Database, tenant: TestTenant | undef
     await tx.delete(loginAttempts).where(eq(loginAttempts.empresaId, empresaId))
     await tx.delete(userBranches).where(eq(userBranches.empresaId, empresaId))
     await tx.delete(rolePermissions).where(eq(rolePermissions.empresaId, empresaId))
+    await tx.delete(clients).where(eq(clients.empresaId, empresaId))
+    await tx.delete(products).where(eq(products.empresaId, empresaId))
+    await tx.delete(priceLists).where(eq(priceLists.empresaId, empresaId))
     await tx.delete(suppliers).where(eq(suppliers.empresaId, empresaId))
     await tx.delete(vehicles).where(eq(vehicles.empresaId, empresaId))
     await tx.delete(drivers).where(eq(drivers.empresaId, empresaId))

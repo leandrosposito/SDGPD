@@ -10,6 +10,7 @@
 // quedan SOLO en BackEnd/.env (SEED_*). Nunca se imprimen. Si la contraseña de un admin no coincide
 // con la de .env, se vuelve a hashear con la de .env.
 // BE-2: también siembra el catálogo inicial de motivos de cada empresa (src/masters/default-motivos.ts).
+// BE-3: y las 3 listas de precios actuales (src/catalog/default-price-lists.ts). No siembra productos ni clientes.
 // Las filas del seed no pasan por audit_log: no hay actor todavía (es preparación de datos).
 // Uso: npm run db:seed-dev -w @sdgpd/backend
 import { randomBytes } from 'node:crypto'
@@ -19,6 +20,7 @@ import { DEFAULT_ROLES } from '../../src/auth/default-roles.ts'
 import { type DemoBranchOutcome, ensureDemoBranches } from './demo-branches.ts'
 import { DEMO_BRANCHES, DEMO_EMPRESA_ID, type DemoBranch } from './demo-ids.ts'
 import { hashPassword, verifyPassword } from '../../src/auth/passwords.ts'
+import { DEFAULT_PRICE_LISTS } from '../../src/catalog/default-price-lists.ts'
 import { DEFAULT_MOTIVOS } from '../../src/masters/default-motivos.ts'
 import { connectAs, envValue, pgErrorText, readEnvFile, ROLES, SCHEMAS, writeEnvValues } from './lib.ts'
 
@@ -156,6 +158,15 @@ async function seedCompany(client: pg.Client, company: SeedCompany, env: Record<
         `insert into motivos (id, empresa_id, codigo, tipo, descripcion, requiere_evidencia, dispara_logistica_inversa)
          values ($1, $2, $3, $4, $5, $6, $7) on conflict (empresa_id, tipo, codigo) do nothing`,
         [v7(), empresaId, motivo.codigo, motivo.tipo, motivo.descripcion, motivo.requiereEvidencia, motivo.disparaLogisticaInversa],
+      )
+    }
+    // Listas de precios (BE-3): Minorista, Mayorista y Distribuidor. Solo agrega las que faltan (por nombre,
+    // sin distinguir mayúsculas, igual que el índice único), sin pisar un porcentaje que ya editaste.
+    for (const list of DEFAULT_PRICE_LISTS) {
+      await client.query(
+        `insert into price_lists (id, empresa_id, name, percent_bp) values ($1, $2, $3, $4)
+         on conflict (empresa_id, lower(name)) do nothing`,
+        [v7(), empresaId, list.name, list.percentBp],
       )
     }
     const counts = await client.query<{ branches: number; roles: number }>(
