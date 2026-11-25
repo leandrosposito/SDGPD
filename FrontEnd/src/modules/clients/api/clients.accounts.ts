@@ -38,7 +38,7 @@ function compareClientAccounts(
     case 'currentBalance':
       return a.currentBalance - b.currentBalance
     case 'creditLimit':
-      return a.creditLimit - b.creditLimit
+      return a.creditLimit.centavos - b.creditLimit.centavos
     case 'clientName':
     default:
       return a.clientName.localeCompare(b.clientName)

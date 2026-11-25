@@ -33,6 +33,7 @@ export {
   exportClients,
   fetchClientsCatalog,
   getClientById,
+  searchClients,
   createClient,
   updateClient,
 } from './clients.directory'
@@ -47,3 +48,4 @@ export type {
 } from './clients.types'
 
 export type { ClientFormInput } from './mapper'
+export type { ClientSearchParams } from './clients.directory'

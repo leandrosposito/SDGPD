@@ -2,6 +2,8 @@ import { useEffect, useState, useMemo, type FC } from 'react'
 import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ClientAccount } from '@/shared/types/client.types'
+import { moneyToNumber } from '@/shared/utils/money'
+import { CLIENT_ACCOUNT_STATUS_LABEL, isClientAccountStatus } from './clientStatusLabels'
 import {
   getClientsPage,
   createClient,
@@ -65,9 +67,9 @@ const directoryExportColumns: ExportColumn<ClientAccount>[] = [
   { header: 'Telefono', accessor: c => c.phone },
   { header: 'Zona', accessor: c => c.zone },
   { header: 'Vendedor', accessor: c => c.sellerName },
-  { header: 'Limite de Credito', accessor: c => c.creditLimit },
+  { header: 'Limite de Credito', accessor: c => moneyToNumber(c.creditLimit) },
   { header: 'Saldo Actual', accessor: c => c.currentBalance },
-  { header: 'Estado', accessor: c => c.status },
+  { header: 'Estado', accessor: c => CLIENT_ACCOUNT_STATUS_LABEL[c.status] },
   // Tanda 18: mismo dato que la columna "Activo" del Directorio
   // (ClientDirectoryTable) — el archivo exportado coincide con lo que
   // se ve en pantalla (ADR-004).
@@ -136,7 +138,8 @@ export const ClientsPage: FC = () => {
       search: urlState.filters.q || undefined,
       zone: urlState.filters.zone || undefined,
       seller: urlState.filters.seller || undefined,
-      status: (urlState.filters.status || undefined) as ClientAccount['status'] | undefined,
+      // Un valor que no es un codigo de estado (un link viejo con 'Al dia') se trata como sin filtro.
+      status: isClientAccountStatus(urlState.filters.status) ? urlState.filters.status : undefined,
     }),
     [
       empresaId,
@@ -176,19 +179,25 @@ export const ClientsPage: FC = () => {
   // de useCachedQuery que usaba Tanda 2.5 — mismo criterio que el
   // resto de los listados ya migrados a usePagedQuery.
   //
-  // Tanda 17 (ADR-015 punto 5): ademas invalida 'clients-catalog'
-  // (useCachedQuery de CreateOrderModal/OrderDetailPanel, staleTime
-  // CATALOG = 5 min) — sin esto, dar de baja un cliente y abrir "Nuevo
-  // Pedido" enseguida seguia ofreciendolo con el isActive viejo.
+  // Tanda 17 (ADR-015 punto 5): ademas invalida el cache de clientes que
+  // usa el alta/detalle de pedidos — sin esto, dar de baja un cliente y abrir
+  // "Nuevo Pedido" enseguida seguia ofreciendolo con el isActive viejo.
+  // BE-3 (ADR-016): ya no hay catalogo completo; son la busqueda del selector
+  // ('clients-search') y el lookup por id del detalle ('client-by-id').
   const handleSaveClient = async (input: ClientFormInput, clientId?: string) => {
     if (!empresaId) throw new Error('Todavia no hay una sesion activa.')
     const saved = clientId
-      ? await updateClient(empresaId, clientId, input)
+      ? await updateClient(
+          empresaId,
+          clientId,
+          input,
+          clients.find(c => c.id === clientId)?.version
+        )
       : await createClient(empresaId, input)
     refetch()
-    void queryClient.invalidateQueries({
-      queryKey: cachedQueryKey({ queryName: 'clients-catalog', empresaId }),
-    })
+    for (const queryName of ['clients-search', 'client-by-id']) {
+      void queryClient.invalidateQueries({ queryKey: cachedQueryKey({ queryName, empresaId }) })
+    }
     return saved
   }
 

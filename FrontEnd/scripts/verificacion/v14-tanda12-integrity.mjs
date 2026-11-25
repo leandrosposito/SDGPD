@@ -60,7 +60,8 @@ console.log('');
 // 1. Backfill de priceList/saleCondition
 console.log('--- Clientes: priceList/saleCondition backfilleados ---');
 for (const c of CLIENTS_MOCK_DATA) {
-  check(`${c.id}: priceList no vacio ("${c.priceList}")`, typeof c.priceList === 'string' && c.priceList.length > 0);
+  // BE-3: priceList (nombre) paso a priceListId (id de la lista de precios de la empresa).
+  check(`${c.id}: priceListId no vacio ("${c.priceListId}")`, typeof c.priceListId === 'string' && c.priceListId.length > 0);
   check(`${c.id}: saleCondition no vacio ("${c.saleCondition}")`, typeof c.saleCondition === 'string' && c.saleCondition.length > 0);
 }
 

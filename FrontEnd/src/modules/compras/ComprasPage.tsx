@@ -15,6 +15,7 @@ import { useSessionStore } from '@/shared/state/useSessionStore'
 import type { Branch } from '@/shared/types/session.types'
 import type { Supplier } from '@/shared/types/supplier.types'
 import type { InventoryItem } from '@/shared/types/inventory.types'
+import { moneyToNumber } from '@/shared/utils/money'
 import type {
   PurchaseOrder,
   PurchaseOrderStatus,
@@ -284,7 +285,8 @@ export const ComprasPage: FC = () => {
           // entre el listado y el click) no se arranca el formulario
           // con una cantidad invalida (el schema exige minimo 1).
           quantity: suggestedQuantity > 0 ? suggestedQuantity : 1,
-          unitPrice: product.cost,
+          // BE-3: el costo del producto es Money; la linea de OC todavia guarda pesos (number).
+          unitPrice: moneyToNumber(product.cost),
         },
       ])
       setSupplierIdFromUrl(product.supplierId)
@@ -539,7 +541,6 @@ export const ComprasPage: FC = () => {
         onClose={() => setIsCreateModalOpen(false)}
         suppliers={suppliers}
         branches={branches}
-        products={products}
         defaultSupplierId={supplierIdFromUrl}
         defaultBranchId={activeBranchId ?? undefined}
         defaultLines={defaultLinesFromUrl}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FC } from 'react'
+import { useEffect, useRef, useState, type FC } from 'react'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
@@ -8,6 +8,10 @@ import { useSessionStore } from '@/shared/state/useSessionStore'
 import type { Branch } from '@/shared/types/session.types'
 import type { Supplier } from '@/shared/types/supplier.types'
 import type { InventoryItem } from '@/shared/types/inventory.types'
+import { moneyToNumber } from '@/shared/utils/money'
+import { useCachedQuery, CACHE_STALE_TIME } from '@/shared/hooks/useCachedQuery'
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
+import { searchProducts } from '@/shared/api/products/products.service'
 import type { PurchaseOrder } from '@/shared/types/purchaseOrder.types'
 import { asBranchId } from '@/shared/types/ids.types'
 import { createPurchaseOrder } from '@/services/mock/purchaseOrders.service'
@@ -42,12 +46,14 @@ import './PurchaseOrderFormModal.css'
 // dependeria de esa sincronizacion, que no existe.
 // ============================================================
 
+// Cuantos productos ofrece el buscador a la vez.
+const PRODUCT_MATCH_LIMIT = 8
+
 interface PurchaseOrderFormModalProps {
   isOpen: boolean
   onClose: () => void
   suppliers: Supplier[]
   branches: Branch[]
-  products: InventoryItem[]
   defaultSupplierId?: string
   defaultBranchId?: string
   // Linea precargada (ej. deep-link "Generar OC" desde stock critico de
@@ -62,7 +68,6 @@ export const PurchaseOrderFormModal: FC<PurchaseOrderFormModalProps> = ({
   onClose,
   suppliers,
   branches,
-  products,
   defaultSupplierId,
   defaultBranchId,
   defaultLines,
@@ -114,22 +119,24 @@ export const PurchaseOrderFormModal: FC<PurchaseOrderFormModalProps> = ({
     appliedDefaultsRef.current = true
   }, [isOpen, defaultSupplierId, defaultBranchId, defaultLines, suppliers, reset])
 
-  const productMatches = useMemo(() => {
-    const q = productQuery.trim().toLowerCase()
-    if (!q) return []
-    // Tanda 14 (hallazgo Tanda 12 a medias): un producto dado de baja
-    // no debe poder agregarse a una OC nueva — `products` sigue
-    // llegando completo (ComprasPage tambien lo usa para resolver
-    // nombres de lineas de OCs ya existentes, que pueden referenciar
-    // productos ya inactivos), el filtro va aca, en el buscador.
-    return products
-      .filter(
-        p =>
-          p.status === 'active' &&
-          (p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
-      )
-      .slice(0, 8)
-  }, [products, productQuery])
+  // BE-3 (ADR-016): el buscador de productos es SERVER-SIDE (searchProducts: solo
+  // activos, con tope de resultados) — ya no filtra el catalogo completo en memoria.
+  // Un producto dado de baja no puede agregarse a una OC nueva (Tanda 14): se pide
+  // status 'active'. ComprasPage sigue teniendo el catalogo completo para resolver
+  // nombres de lineas de OCs ya existentes, que pueden referenciar productos inactivos.
+  const debouncedProductQuery = useDebouncedValue(productQuery.trim(), 300)
+  const { data: productSearchResults } = useCachedQuery(
+    'products-search',
+    debouncedProductQuery,
+    signal =>
+      searchProducts(
+        empresaId ?? '',
+        { q: debouncedProductQuery, status: 'active', limit: PRODUCT_MATCH_LIMIT },
+        signal
+      ),
+    { enabled: debouncedProductQuery !== '', staleTime: CACHE_STALE_TIME.OPERATIONAL }
+  )
+  const productMatches = productQuery.trim() === '' ? [] : (productSearchResults ?? [])
 
   const handleAddProduct = (product: InventoryItem) => {
     const existingIndex = fields.findIndex(f => f.productId === product.id)
@@ -142,7 +149,8 @@ export const PurchaseOrderFormModal: FC<PurchaseOrderFormModalProps> = ({
         productSku: product.sku,
         productName: product.name,
         quantity: 1,
-        unitPrice: product.cost,
+        // BE-3: el costo del producto es Money; la linea de OC todavia guarda pesos (number).
+        unitPrice: moneyToNumber(product.cost),
       })
     }
     setProductQuery('')

@@ -7,19 +7,19 @@
 ```
 src/
 ├── App.tsx, main.tsx
-├── data/mock/          17 archivos (*.data.ts por dominio + session.mock.ts), reverificado 2026-10-09. BE-1b: la empresa demo y sus 4 sucursales usan los UUID fijos del seed del backend (scripts/verificacion/v18-ids-demo.mjs lo compara)
+├── data/mock/          18 archivos (*.data.ts por dominio + session.mock.ts), reverificado 2026-11-25 (BE-3 sumó priceLists.data.ts). BE-1b: la empresa demo y sus 4 sucursales usan los UUID fijos del seed del backend (scripts/verificacion/v18-ids-demo.mjs lo compara)
 ├── modules/             9 módulos de negocio (ver abajo)
 ├── services/mock/       3 services que TODAVÍA no migraron a modules/<x>/api/
 ├── shared/
-│   ├── api/             httpClient (+ httpClientCore), serviceModes (BE-1b), ApiError, queryClient/queryKeys + api/ de dominios transversales (alerts, auth, drivers, exports, motivos, products, uploads, vehicles)
+│   ├── api/             httpClient (+ httpClientCore), serviceModes (BE-1b), ApiError, queryClient/queryKeys + api/ de dominios transversales (alerts, auth, drivers, exports, motivos, price-lists (BE-3), products, uploads, vehicles)
 │   ├── auth/            BE-1b: LoginPage (+ login.schema, .css), RequireSession (guard de rutas), tokenStore (access token en memoria), usePermission + permissions (la UI oculta por permiso)
 │   ├── components/ui/   15 componentes atómicos reutilizables
 │   ├── hooks/            8 hooks (usePagedQuery, useCachedQuery, etc.)
 │   ├── layouts/          5 layouts (AppShell, Header, Sidebar, BranchSelector, AlertsBell)
 │   ├── routes/           AppRoutes.tsx — ÚNICO lugar donde se declaran rutas
 │   ├── state/            2 stores de Zustand (useSessionStore, resettableStores)
-│   ├── types/           22 archivos *.types.ts, uno por dominio + pagination/session/ids (reverificado 2026-10-09). BE-1b: usuarios y roles ya no se tipan aca, son los de @sdgpd/contracts
-│   └── utils/            13 utilidades, reverificado 2026-10-07 con `ls src/shared/utils` (date, idempotency, logError, lotExpiration, money, orderEligibility, orderFulfillment, orderLogistics, orderNumber, patente, resolveOrderClient, stopVisitEligibility, tripCapacity). Este renglón decía 6: las Tandas 10B-13 sumaron 6 sin actualizarlo, y la Tanda 17 sumó orderEligibility (ADR-015)
+│   ├── types/           23 archivos *.types.ts, uno por dominio + pagination/session/ids (reverificado 2026-11-25; BE-3 sumó priceList.types.ts). BE-1b: usuarios y roles ya no se tipan aca, son los de @sdgpd/contracts
+│   └── utils/            15 archivos (reverificado 2026-11-25: BE-3 sumó creditLimit.ts; format.ts ya existía y la lista de abajo no lo nombraba). Detalle de las 13 de 2026-10-07, con `ls src/shared/utils` (date, idempotency, logError, lotExpiration, money, orderEligibility, orderFulfillment, orderLogistics, orderNumber, patente, resolveOrderClient, stopVisitEligibility, tripCapacity). Este renglón decía 6: las Tandas 10B-13 sumaron 6 sin actualizarlo, y la Tanda 17 sumó orderEligibility (ADR-015)
 └── styles/              variables.css, reset.css, global.css, typography.css
 ```
 
@@ -84,6 +84,16 @@ Donde existe (ver tabla arriba), son 3 archivos: `dto.ts` (forma de datos "del b
 - **Rutas:** `/login` es la única fuera de `RequireSession`, que envuelve a `AppShell` (y con él, a todas las rutas). Con auth en mock, `RequireSession` no hace nada.
 - **Contrato:** `@sdgpd/contracts` es un workspace; el frontend lo consume desde sus fuentes por la condición `sdgpd-source` (`tsconfig.app.json` y `vite.config.ts`). Las respuestas http de auth, usuarios, roles y sucursales se validan con sus schemas.
 - **Desarrollo:** `npm run dev` hace proxy de `/api` al backend (`VITE_DEV_PROXY_TARGET`, por defecto `http://localhost:3000`) sin reescribir la ruta.
+
+## BE-3: productos, clientes y listas de precios (verificado 2026-11-25)
+
+- **Qué va por http:** a la lista de `VITE_HTTP_SERVICES` se suman `products`, `clients` y `price-lists` (los tres exigen `auth`). El camino http de cada service es el mismo patrón de BE-2: `isHttpService('<x>')` → `httpClient.request({ service, mock: NO_MOCK })` → `<x>Schema.parse(raw)` de `@sdgpd/contracts` → `<x>FromWire` → dominio. `dto.ts`/`mapper.ts` quedan solo para el mock.
+- **Solo el maestro:** el backend sirve el maestro del producto y del cliente. Stock y lotes llegan con BE-4; saldo, deuda y estado de cuenta con BE-9. Con el service por http esos campos valen cero/vacío (`stock: 0`, `currentBalance: 0`, `status: 'al-dia'`). Cuentas Corrientes y Clientes Morosos siguen leyendo el store mock (`clients.store.ts`).
+- **`Money` en el dominio:** `InventoryItem.cost/price` y `ClientAccount.creditLimit` son `Money` (`shared/utils/money.ts`, `{ centavos, moneda }`). `moneyFromWire`/`moneyToWire` traducen al `{ amount, currency }` del contrato; `moneyToNumber` es el puente para los importes que todavía son `number`. El saldo de la cuenta sigue en `number` y se compara con el límite en `shared/utils/creditLimit.ts#isOverCreditLimit`.
+- **Alícuota:** `InventoryItem.taxRateBp` (basis points, 2100 = 21 %), campo `Alícuota de IVA (%)` en `ProductFormModal`; `productFormValuesToServiceInput` (`ProductFormModal.schema.ts`) pasa pesos/% del formulario a `Money`/basis points.
+- **Selectores con búsqueda server-side (ADR-016, punto 2):** `searchProducts` (`shared/api/products/products.service.ts`) y `searchClients` (`modules/clients/api/clients.directory.ts`), con tope de resultados. Los usan el selector de cliente y la búsqueda de producto del alta de pedido y el buscador de producto del alta de OC. `CreateOrderModal` ya no baja los catálogos completos de clientes ni de productos; `OrderDetailPanel` resuelve el cliente con `getClientById`. Las caches se llaman `'clients-search'`, `'client-by-id'` y `'products-search'`.
+- **Listas de precios:** entidad de la empresa (`shared/api/price-lists/`). `ClientAccount.priceListId` reemplaza al texto `priceList`; el alta de pedido calcula el precio con `applyPriceList` (`@sdgpd/contracts`), no con el 0.9/0.8 escrito a mano.
+- **`ClientAccount.status`:** código `'al-dia' | 'con-deuda'`; el texto lo arma `modules/clients/clientStatusLabels.ts`.
 
 ## Qué NO existe — no lo busques, no lo inventes
 

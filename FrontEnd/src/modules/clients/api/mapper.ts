@@ -1,5 +1,6 @@
 import type { ClientAccount } from '@/shared/types/client.types'
 import { asClientId } from '@/shared/types/ids.types'
+import { moneyFromNumber, moneyToNumber } from '@/shared/utils/money'
 import type { ClientAccountDTO, ClientFormPayloadDTO } from './dto'
 
 // ============================================================
@@ -23,7 +24,7 @@ export type ClientFormInput = Pick<
   | 'zone'
   | 'sellerName'
   | 'creditLimit'
-  | 'priceList'
+  | 'priceListId'
   | 'saleCondition'
   | 'tradeName'
   | 'ivaCondition'
@@ -53,8 +54,9 @@ export function clientFromDTO(dto: ClientAccountDTO): ClientAccount {
     deliveryAddressSameAsFiscal: dto.cliente.direccion_entrega_igual_fiscal,
     deliveryAddress: dto.cliente.direccion_entrega,
     deliveryReferences: dto.cliente.referencias_entrega,
-    creditLimit: dto.cuenta.limite_credito,
-    priceList: dto.cuenta.lista_precios,
+    // BE-3: el mock guarda pesos; el dominio, Money (ARS).
+    creditLimit: moneyFromNumber(dto.cuenta.limite_credito, 'ARS'),
+    priceListId: dto.cuenta.lista_precios_id,
     saleCondition: dto.cuenta.condicion_venta,
     businessCategory: dto.cuenta.categoria,
     notes: dto.cuenta.notas,
@@ -93,8 +95,8 @@ export function clientToDTO(client: ClientAccount): ClientAccountDTO {
       referencias_entrega: client.deliveryReferences,
     },
     cuenta: {
-      limite_credito: client.creditLimit,
-      lista_precios: client.priceList,
+      limite_credito: moneyToNumber(client.creditLimit),
+      lista_precios_id: client.priceListId,
       condicion_venta: client.saleCondition,
       categoria: client.businessCategory,
       notas: client.notes,
@@ -117,8 +119,8 @@ export function clientFormInputToDTO(input: ClientFormInput): ClientFormPayloadD
     telefono: input.phone,
     zona: input.zone,
     vendedor: input.sellerName,
-    limite_credito: input.creditLimit,
-    lista_precios: input.priceList,
+    limite_credito: moneyToNumber(input.creditLimit),
+    lista_precios_id: input.priceListId,
     condicion_venta: input.saleCondition,
     nombre_fantasia: input.tradeName,
     condicion_iva: input.ivaCondition,

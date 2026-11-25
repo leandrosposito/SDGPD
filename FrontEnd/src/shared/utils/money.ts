@@ -1,3 +1,4 @@
+import type { Money as WireMoney } from '@sdgpd/contracts'
 import type { Currency } from '@/shared/types/client.types'
 
 // ============================================================
@@ -105,4 +106,37 @@ export function parseMoneyInput(raw: string, moneda: Currency): Money {
     throw new Error(`Monto invalido: "${raw}" no es un numero.`)
   }
   return moneyFromNumber(parsed, moneda)
+}
+
+// ------------------------------------------------------------
+// BE-3: puente con el contrato HTTP (@sdgpd/contracts). El wire usa
+// `{ amount, currency }` (centavos enteros + ISO 4217, ADR-BE-006); este
+// modulo usa `{ centavos, moneda }`. Estas dos funciones son el UNICO lugar
+// que traduce un nombre de campo al otro.
+// ------------------------------------------------------------
+
+// El wire acepta cualquier ISO 4217; el frontend solo modela ARS y USD
+// (client.types.ts#Currency). Una moneda que no conoce es un error, no un
+// valor a medias.
+function isSupportedCurrency(value: string): value is Currency {
+  return value === 'ARS' || value === 'USD'
+}
+
+export function moneyFromWire(wire: WireMoney): Money {
+  if (!isSupportedCurrency(wire.currency)) {
+    throw new Error(`Moneda no soportada por el frontend: ${wire.currency}.`)
+  }
+  return money(wire.amount, wire.currency)
+}
+
+export function moneyToWire(m: Money): WireMoney {
+  return { amount: m.centavos, currency: m.moneda }
+}
+
+// Importe en la unidad principal (ej. 150000 centavos -> 1500). Es el puente
+// para los campos que TODAVIA son `number` (importes de pedidos, OC, saldos
+// de cuenta) y para los inputs de formulario. Es exacto para centavos
+// enteros; no vuelve a redondear.
+export function moneyToNumber(m: Money): number {
+  return m.centavos / 100
 }

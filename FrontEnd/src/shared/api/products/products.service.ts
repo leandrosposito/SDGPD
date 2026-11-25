@@ -8,7 +8,16 @@ import type { PageQuery, PageResult, ExportResult } from '@/shared/types/paginat
 import { MAX_EXPORT_ROWS } from '@/shared/types/pagination.types'
 import { INVENTORY_MOCK_DATA } from '@/data/mock/inventory.data'
 import { PRODUCT_STOCK_MOCK_DATA } from '@/data/mock/productStock.data'
-import { httpClient } from '@/shared/api/httpClient'
+import {
+  productSchema,
+  productPageSchema,
+  productSearchResultSchema,
+  DEFAULT_SEARCH_LIMIT,
+  MAX_SEARCH_LIMIT,
+  type Product as ProductWire,
+} from '@sdgpd/contracts'
+import { httpClient, isHttpService } from '@/shared/api/httpClient'
+import { moneyFromWire, moneyToWire } from '@/shared/utils/money'
 import { ApiError } from '@/shared/api/ApiError'
 import type {
   ProductDTO,
@@ -103,10 +112,117 @@ let productsDTOStore: ProductDTO[] = INVENTORY_MOCK_DATA.items.map(productToDTO)
 // nunca reasignada, igual que en el archivo que reemplaza.
 const stockDTOStore: ProductStockDTO[] = PRODUCT_STOCK_MOCK_DATA.map(productStockToDTO)
 
+// ------------------------------------------------------------
+// BE-3: con 'products' en VITE_HTTP_SERVICES el wire es el de
+// @sdgpd/contracts (camelCase, sin empresaId: el tenant sale de la sesion,
+// ADR-BE-002; costo y precio en Money; alicuota en basis points), validado
+// con su schema. El backend solo sirve el MAESTRO del producto: el stock por
+// sucursal y los lotes llegan con BE-4, asi que hasta entonces las pantallas
+// de stock muestran cada producto con stock 0 y sin lotes (E5, "sin registro
+// = 0"). El mapper y el dto.ts son solo del mock.
+// ------------------------------------------------------------
+const NO_MOCK = (): never => {
+  throw new Error('products: el mock no aplica con el service por http.')
+}
+
+function productFromWire(wire: ProductWire): InventoryItem {
+  return {
+    id: wire.id,
+    sku: wire.sku,
+    barcode: wire.barcode,
+    name: wire.name,
+    description: wire.description,
+    category: wire.category,
+    unitOfMeasure: wire.unitOfMeasure,
+    status: wire.status,
+    supplierId: wire.supplierId,
+    lots: [],
+    cost: moneyFromWire(wire.cost),
+    price: moneyFromWire(wire.price),
+    taxRateBp: wire.taxRateBp,
+    version: wire.version,
+  }
+}
+
+// Campos de alta/edicion en forma de wire. El estado NO viaja en el PUT: cambia con
+// activate/deactivate (ver updateProduct).
+function productWireFields(input: ProductFormInput) {
+  return {
+    sku: input.sku,
+    barcode: input.barcode,
+    name: input.name,
+    description: input.description ?? '',
+    category: input.category,
+    unitOfMeasure: input.unitOfMeasure,
+    supplierId: input.supplierId,
+    cost: moneyToWire(input.cost),
+    price: moneyToWire(input.price),
+    taxRateBp: input.taxRateBp,
+  }
+}
+
+interface ProductsWirePageQuery {
+  search?: string
+  page: number
+  pageSize: number
+  sort?: { field: StockedProductSortField; direction: 'asc' | 'desc' }
+}
+
+// El backend ordena por sku, name, category o price; el stock no existe todavia (BE-4):
+// 'stock'/'minStock' caen al orden por defecto (name).
+function wireSortField(field: StockedProductSortField | undefined): 'sku' | 'name' | undefined {
+  return field === 'sku' || field === 'name' ? field : undefined
+}
+
+async function fetchProductsWirePage(query: ProductsWirePageQuery, signal?: AbortSignal) {
+  const sortField = wireSortField(query.sort?.field)
+  const raw = await httpClient.request<unknown>({
+    method: 'GET',
+    path: 'products',
+    service: 'products',
+    params: {
+      search: query.search?.trim() || undefined,
+      page: query.page,
+      pageSize: query.pageSize,
+      sortField,
+      sortDirection: sortField ? query.sort?.direction : undefined,
+    },
+    signal,
+    mock: NO_MOCK,
+  })
+  return productPageSchema.parse(raw)
+}
+
+// Todo el catalogo de la empresa (validacion de SKU unico, lookups, exportacion): recorre las
+// paginas (tope de 100 por pagina, ADR-BE-004) hasta MAX_EXPORT_ROWS. Es transicional: los
+// selectores nuevos usan searchProducts (ADR-016) y la exportacion por job llega en BE-10.
+async function fetchAllProductsFromWire(
+  search: string | undefined,
+  sort: ProductsWirePageQuery['sort'],
+  signal?: AbortSignal
+): Promise<{ items: InventoryItem[]; truncated: boolean }> {
+  const items: InventoryItem[] = []
+  for (let page = 1; items.length < MAX_EXPORT_ROWS; page++) {
+    const result = await fetchProductsWirePage({ search, page, pageSize: 100, sort }, signal)
+    items.push(...result.items.map(productFromWire))
+    if (items.length >= result.total || result.items.length === 0)
+      return { items, truncated: false }
+  }
+  return { items: items.slice(0, MAX_EXPORT_ROWS), truncated: true }
+}
+
+// Un producto del maestro con stock 0 en la sucursal (E5: sin registro = 0).
+function toUnstockedItem(item: InventoryItem, branchId: Branch['id']): StockedInventoryItem {
+  return { ...item, productId: item.id, branchId, stock: 0, minStock: 0 }
+}
+
 export async function fetchProducts(
   empresaId: string,
   signal?: AbortSignal
 ): Promise<InventoryItem[]> {
+  if (isHttpService('products')) {
+    return (await fetchAllProductsFromWire(undefined, undefined, signal)).items
+  }
   return httpClient.request<InventoryItem[]>({
     method: 'GET',
     path: '/products',
@@ -116,10 +232,63 @@ export async function fetchProducts(
   })
 }
 
+// ADR-016 (punto 2): la busqueda acotada que reemplaza al "catalogo completo" en los selectores
+// (alta de pedido, alta de OC). Ordenada por nombre y con tope de resultados (MAX_SEARCH_LIMIT = 50);
+// `status` es parametro a proposito: el alta pide 'active', una pantalla de administracion pide todos.
+export interface ProductSearchParams {
+  q?: string
+  status?: 'active' | 'inactive'
+  limit?: number
+}
+
+export async function searchProducts(
+  empresaId: string,
+  query: ProductSearchParams,
+  signal?: AbortSignal
+): Promise<InventoryItem[]> {
+  const limit = Math.min(query.limit ?? DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT)
+  if (isHttpService('products')) {
+    const raw = await httpClient.request<unknown>({
+      method: 'GET',
+      path: 'products/search',
+      service: 'products',
+      params: { q: query.q?.trim() || undefined, status: query.status, limit },
+      signal,
+      mock: NO_MOCK,
+    })
+    return productSearchResultSchema.parse(raw).items.map(productFromWire)
+  }
+  return httpClient.request<InventoryItem[]>({
+    method: 'GET',
+    path: '/products/search',
+    params: { empresaId, q: query.q, status: query.status, limit },
+    signal,
+    mock: () =>
+      productsDTOStore
+        .filter(p => (!query.status || p.estado === query.status) && matchesSearch(p, query.q))
+        .sort((a, b) => a.nombre.localeCompare(b.nombre) || a.id.localeCompare(b.id))
+        .slice(0, limit)
+        .map(productFromDTO),
+  })
+}
+
 export async function createProduct(
   empresaId: string,
-  input: ProductFormInput
+  input: ProductFormInput,
+  // BE-3: todo POST lleva Idempotency-Key (ADR-BE-005). Sin clave del formulario, una por llamada.
+  idempotencyKey: string = crypto.randomUUID()
 ): Promise<InventoryItem> {
+  if (isHttpService('products')) {
+    const raw = await httpClient.request<unknown>({
+      method: 'POST',
+      path: 'products',
+      service: 'products',
+      body: { ...productWireFields(input), status: input.status },
+      idempotencyKey,
+      mock: NO_MOCK,
+    })
+    return productFromWire(productSchema.parse(raw))
+  }
   return httpClient.request<InventoryItem>({
     method: 'POST',
     path: '/products',
@@ -142,11 +311,49 @@ export async function createProduct(
   })
 }
 
+// Cambia el estado de un producto en el backend (POST /products/{id}/activate|deactivate, con la
+// version leida). Devuelve el producto ya con su version nueva.
+async function setProductStatusOnWire(
+  id: string,
+  action: 'activate' | 'deactivate',
+  version: number | undefined
+): Promise<InventoryItem> {
+  const raw = await httpClient.request<unknown>({
+    method: 'POST',
+    path: `products/${id}/${action}`,
+    service: 'products',
+    body: { version },
+    idempotencyKey: crypto.randomUUID(),
+    mock: NO_MOCK,
+  })
+  return productFromWire(productSchema.parse(raw))
+}
+
 export async function updateProduct(
   empresaId: string,
   id: string,
-  input: ProductFormInput
+  input: ProductFormInput,
+  // BE-3: la version que leyo el formulario (409 version-conflict si cambio). Solo la usa http.
+  version?: number
 ): Promise<InventoryItem> {
+  if (isHttpService('products')) {
+    const raw = await httpClient.request<unknown>({
+      method: 'PUT',
+      path: `products/${id}`,
+      service: 'products',
+      body: { ...productWireFields(input), version },
+      idempotencyKey: crypto.randomUUID(),
+      mock: NO_MOCK,
+    })
+    const updated = productFromWire(productSchema.parse(raw))
+    // El PUT no cambia el estado: si el formulario pidio otro, va por su endpoint.
+    if (updated.status === input.status) return updated
+    return setProductStatusOnWire(
+      id,
+      input.status === 'active' ? 'activate' : 'deactivate',
+      updated.version
+    )
+  }
   return httpClient.request<InventoryItem>({
     method: 'PUT',
     path: `/products/${id}`,
@@ -193,7 +400,17 @@ export async function updateProduct(
 // TabStockCurrent.tsx YA pinta un badge ACTIVO/INACTIVO por fila (no
 // hace falta agregar nada ahi), asi que el producto simplemente pasa a
 // mostrarse como INACTIVO en vez de desaparecer.
-export async function deleteProduct(empresaId: string, id: string): Promise<void> {
+// BE-3: con 'products' por http la baja es POST /products/{id}/deactivate (el contrato
+// no tiene DELETE) y exige la version leida.
+export async function deleteProduct(
+  empresaId: string,
+  id: string,
+  version?: number
+): Promise<void> {
+  if (isHttpService('products')) {
+    await setProductStatusOnWire(id, 'deactivate', version)
+    return
+  }
   return httpClient.request<void>({
     method: 'DELETE',
     path: `/products/${id}`,
@@ -224,6 +441,8 @@ export async function getStockForBranch(
   branchId: Branch['id'],
   signal?: AbortSignal
 ): Promise<ProductStock | undefined> {
+  // BE-3: el backend todavia no tiene stock (BE-4): sin registro = undefined (E5).
+  if (isHttpService('products')) return undefined
   return httpClient.request<ProductStock | undefined>({
     method: 'GET',
     path: `/products/${productId}/stock/${branchId}`,
@@ -394,6 +613,32 @@ export async function getStockedProductsPage(
   query: PageQuery<StockedProductsQueryFilters, StockedProductSortField>,
   signal?: AbortSignal
 ): Promise<PageResult<StockedInventoryItem, StockAggregates>> {
+  if (isHttpService('products')) {
+    // BE-3: catalogo real del backend, sin stock (BE-4): todo producto va con stock 0 y minimo 0
+    // (E5), asi que "Sin Stock" cuenta todo lo filtrado y "Stock Bajo" nada (sin registro no hay
+    // minimo definido). El valor del inventario queda en 0 hasta que haya stock.
+    const result = await fetchProductsWirePage(
+      {
+        search: query.filters.search,
+        page: query.page,
+        pageSize: query.pageSize,
+        sort: query.sort,
+      },
+      signal
+    )
+    return {
+      items: result.items.map(p => toUnstockedItem(productFromWire(p), query.filters.branchId)),
+      total: result.total,
+      page: result.page,
+      pageSize: result.pageSize,
+      aggregates: {
+        totalProducts: result.total,
+        lowStock: 0,
+        outOfStock: result.total,
+        totalValue: 0,
+      },
+    }
+  }
   const pageDTO = await httpClient.request<StockedProductsPageDTO>({
     method: 'GET',
     path: `/products/stock-by-branch/${query.filters.branchId}`,
@@ -444,6 +689,10 @@ export async function exportStockedProducts(
   filters: StockedProductsQueryFilters,
   sort?: { field: StockedProductSortField; direction: 'asc' | 'desc' }
 ): Promise<ExportResult<StockedInventoryItem>> {
+  if (isHttpService('products')) {
+    const { items, truncated } = await fetchAllProductsFromWire(filters.search, sort)
+    return { items: items.map(i => toUnstockedItem(i, filters.branchId)), truncated }
+  }
   return httpClient.request<ExportResult<StockedInventoryItem>>({
     method: 'GET',
     path: '/products/stock-by-branch/export',
@@ -521,6 +770,11 @@ export async function getLowStockPage(
   query: PageQuery<LowStockQueryFilters, LowStockSortField>,
   signal?: AbortSignal
 ): Promise<PageResult<StockedInventoryItem>> {
+  // BE-3: sin stock en el backend (BE-4) ningun producto tiene minimo definido, asi que ninguno
+  // esta "bajo minimo" (E5): el listado queda vacio, igual que en el mock para un producto sin registro.
+  if (isHttpService('products')) {
+    return { items: [], total: 0, page: 1, pageSize: query.pageSize }
+  }
   const pageDTO = await httpClient.request<LowStockPageDTO>({
     method: 'GET',
     path: '/products/low-stock',
@@ -568,6 +822,7 @@ export async function exportLowStock(
   filters: LowStockQueryFilters,
   sort?: { field: LowStockSortField; direction: 'asc' | 'desc' }
 ): Promise<ExportResult<StockedInventoryItem>> {
+  if (isHttpService('products')) return { items: [], truncated: false }
   return httpClient.request<ExportResult<StockedInventoryItem>>({
     method: 'GET',
     path: '/products/low-stock/export',

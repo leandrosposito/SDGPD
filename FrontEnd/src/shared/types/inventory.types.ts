@@ -4,6 +4,7 @@
 
 import type { Branch } from '@/shared/types/session.types'
 import type { Supplier } from '@/shared/types/supplier.types'
+import type { Money } from '@/shared/utils/money'
 
 export interface ProductLot {
   id: string
@@ -56,8 +57,14 @@ export interface InventoryItem {
   lots?: ProductLot[]
 
   // --- RF-PRI-001 (Precios): costo y margenes — fuera de alcance de RF-PRD-001 ---
-  cost: number
-  price: number
+  // BE-3 (ADR-BE-006): importes en Money (centavos + moneda), no number. `price` es el
+  // precio BASE; las listas de precios (porcentaje sobre la base) lo modifican.
+  cost: Money
+  price: Money
+  // BE-3: alicuota de IVA en basis points (2100 = 21 %). 2100 para los productos existentes.
+  taxRateBp: number
+  // Concurrencia optimista (ADR-BE-005): solo la trae el backend (BE-3); el mock no la usa.
+  version?: number
   wholesaleMargin?: number
   distributorMargin?: number
   retailMargin?: number

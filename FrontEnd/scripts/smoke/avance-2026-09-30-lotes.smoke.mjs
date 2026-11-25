@@ -33,6 +33,8 @@ const loaderSource = `
 register(`data:text/javascript,${encodeURIComponent(loaderSource)}`, pathToFileURL('./'));
 
 const { INVENTORY_MOCK_DATA } = await import('../../src/data/mock/inventory.data.ts');
+// BE-3: el precio del dominio es Money; el formulario lo arma el service/InventoryPage.
+const { moneyFromNumber } = await import('../../src/shared/utils/money.ts');
 const { productToDTO, productFromDTO, productFormInputToDTO, productLotToDTO } = await import(
   '../../src/shared/api/products/mapper.ts'
 );
@@ -61,7 +63,7 @@ const lotIdsBefore = previousDTO.lotes.map((l) => l.id).join(',');
 // Lo que manda ProductFormModal: los campos del formulario, SIN `lots`
 // (mismo shape que productFormDefaultValues + un campo editado).
 const { lots: _ignored, id: _id, ...formFieldsWithoutLots } = original;
-const formInput = { ...formFieldsWithoutLots, name: 'Aceite de Girasol 1.5L (editado)', price: 2500 };
+const formInput = { ...formFieldsWithoutLots, name: 'Aceite de Girasol 1.5L (editado)', price: moneyFromNumber(2500, 'ARS') };
 check('el input simulado del formulario no trae `lots`', !('lots' in formInput));
 
 // ------------------------------------------------------------

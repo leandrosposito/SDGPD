@@ -1,5 +1,9 @@
 import { asBranchId } from '@/shared/types/ids.types'
 import type { InventoryData } from '@/shared/types/inventory.types'
+import { moneyFromNumber } from '@/shared/utils/money'
+
+// BE-3: costo y precio son Money; el seed sigue escrito en pesos. taxRateBp 2100 = 21 % de IVA.
+const ars = (value: number) => moneyFromNumber(value, 'ARS')
 
 export const INVENTORY_MOCK_DATA: InventoryData = {
   items: [
@@ -13,8 +17,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Botella',
       status: 'active',
       supplierId: 'sup-001',
-      cost: 1500,
-      price: 2100,
+      cost: ars(1500),
+      price: ars(2100),
+      taxRateBp: 2100,
       wholesaleMargin: 20,
       distributorMargin: 30,
       retailMargin: 40,
@@ -43,8 +48,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Paquete',
       status: 'active',
       supplierId: 'sup-002',
-      cost: 2800,
-      price: 3600,
+      cost: ars(2800),
+      price: ars(3600),
+      taxRateBp: 2100,
       wholesaleMargin: 15,
       distributorMargin: 20,
       retailMargin: 30,
@@ -71,8 +77,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Kg',
       status: 'active',
       supplierId: 'sup-001',
-      cost: 380,
-      price: 550,
+      cost: ars(380),
+      price: ars(550),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-004',
@@ -84,8 +91,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Kg',
       status: 'active',
       supplierId: 'sup-003',
-      cost: 420,
-      price: 600,
+      cost: ars(420),
+      price: ars(600),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-005',
@@ -97,8 +105,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Paquete',
       status: 'active',
       supplierId: 'sup-003',
-      cost: 280,
-      price: 420,
+      cost: ars(280),
+      price: ars(420),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-006',
@@ -110,8 +119,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Botella',
       status: 'active',
       supplierId: 'sup-001',
-      cost: 4200,
-      price: 5600,
+      cost: ars(4200),
+      price: ars(5600),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-007',
@@ -123,8 +133,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Paquete',
       status: 'active',
       supplierId: 'sup-002',
-      cost: 1100,
-      price: 1520,
+      cost: ars(1100),
+      price: ars(1520),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-012',
@@ -136,8 +147,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Botella',
       status: 'active',
       supplierId: 'sup-002',
-      cost: 320,
-      price: 480,
+      cost: ars(320),
+      price: ars(480),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-013',
@@ -149,8 +161,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Paquete',
       status: 'active',
       supplierId: 'sup-001',
-      cost: 950,
-      price: 1350,
+      cost: ars(950),
+      price: ars(1350),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-014',
@@ -162,8 +175,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Caja',
       status: 'active',
       supplierId: 'sup-002',
-      cost: 1100,
-      price: 1580,
+      cost: ars(1100),
+      price: ars(1580),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-016',
@@ -175,8 +189,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Botella',
       status: 'active',
       supplierId: 'sup-001',
-      cost: 280,
-      price: 420,
+      cost: ars(280),
+      price: ars(420),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-018',
@@ -188,8 +203,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Botella',
       status: 'active',
       supplierId: 'sup-003',
-      cost: 2200,
-      price: 3200,
+      cost: ars(2200),
+      price: ars(3200),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-008',
@@ -201,8 +217,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Paquete',
       status: 'active',
       supplierId: 'sup-001',
-      cost: 310,
-      price: 460,
+      cost: ars(310),
+      price: ars(460),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-009',
@@ -214,8 +231,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Kg',
       status: 'active',
       supplierId: 'sup-001',
-      cost: 650,
-      price: 890,
+      cost: ars(650),
+      price: ars(890),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-010',
@@ -227,8 +245,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Unidad',
       status: 'active',
       supplierId: 'sup-003',
-      cost: 480,
-      price: 690,
+      cost: ars(480),
+      price: ars(690),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-011',
@@ -240,8 +259,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Botella',
       status: 'active',
       supplierId: 'sup-003',
-      cost: 890,
-      price: 1250,
+      cost: ars(890),
+      price: ars(1250),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-015',
@@ -253,8 +273,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Botella',
       status: 'active',
       supplierId: 'sup-003',
-      cost: 890,
-      price: 1300,
+      cost: ars(890),
+      price: ars(1300),
+      taxRateBp: 2100,
     },
     {
       id: 'inv-017',
@@ -266,8 +287,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Botella',
       status: 'active',
       supplierId: 'sup-002',
-      cost: 980,
-      price: 1450,
+      cost: ars(980),
+      price: ars(1450),
+      taxRateBp: 2100,
     },
     // supplierId 'sup-999' no existe en suppliers.data.ts a proposito
     // (O9, DECISIONES_TECNICAS.md): caso de borde para probar "Generar
@@ -282,8 +304,9 @@ export const INVENTORY_MOCK_DATA: InventoryData = {
       unitOfMeasure: 'Unidad',
       status: 'active',
       supplierId: 'sup-999',
-      cost: 500,
-      price: 700,
+      cost: ars(500),
+      price: ars(700),
+      taxRateBp: 2100,
     },
   ],
   // branchId agregado en Tanda 3g (ampliacion de modelo, ver

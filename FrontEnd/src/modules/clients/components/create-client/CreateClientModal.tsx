@@ -1,6 +1,11 @@
 import { useEffect, useState, type FC } from 'react'
 import { toast } from 'sonner'
 import { Modal } from '@/shared/components/ui/Modal'
+import { useCachedQuery, CACHE_STALE_TIME } from '@/shared/hooks/useCachedQuery'
+import { useSessionStore } from '@/shared/state/useSessionStore'
+import { fetchPriceLists } from '@/shared/api/price-lists/price-lists.service'
+import type { PriceList } from '@/shared/types/priceList.types'
+import { moneyFromNumber, moneyToNumber } from '@/shared/utils/money'
 import type { ClientAccount } from '@/shared/types/client.types'
 import type { ClientFormInput } from '@/modules/clients/api/clients.service'
 import { ClientGeneralTab } from './ClientGeneralTab'
@@ -18,6 +23,9 @@ interface CreateClientModalProps {
 
 type TabType = 'general' | 'logistica' | 'comercial' | 'ajustes'
 
+// Referencia estable (mismo patron que EMPTY_PRODUCTS en ComprasPage).
+const EMPTY_PRICE_LISTS: PriceList[] = []
+
 export const CreateClientModal: FC<CreateClientModalProps> = ({
   isOpen,
   onClose,
@@ -27,6 +35,16 @@ export const CreateClientModal: FC<CreateClientModalProps> = ({
   const [activeTab, setActiveTab] = useState<TabType>('general')
   const [showErrors, setShowErrors] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // BE-3: las listas de precios son una entidad de la empresa (antes, 3 <option> escritas a mano).
+  const empresaId = useSessionStore(s => s.session?.company.id)
+  const { data: priceListsData, error: priceListsError } = useCachedQuery(
+    'price-lists',
+    undefined,
+    signal => fetchPriceLists(empresaId ?? '', signal),
+    { staleTime: CACHE_STALE_TIME.CATALOG }
+  )
+  const priceLists = priceListsData ?? EMPTY_PRICE_LISTS
 
   // Form State
   const [cuit, setCuit] = useState('')
@@ -43,7 +61,13 @@ export const CreateClientModal: FC<CreateClientModalProps> = ({
   const [direccionEntrega, setDireccionEntrega] = useState('')
   const [referenciasEntrega, setReferenciasEntrega] = useState('')
 
-  const [listaPrecios, setListaPrecios] = useState('Mayorista')
+  // Id de la lista elegida. Vacio = todavia no eligio: vale la lista 'Mayorista' (el default de
+  // siempre) o, si no existe, la primera. Derivado al renderizar, sin efecto.
+  const [listaPreciosElegida, setListaPrecios] = useState('')
+  const listaPrecios =
+    listaPreciosElegida ||
+    (priceLists.find(list => list.name === 'Mayorista') ?? priceLists[0])?.id ||
+    ''
   const [condicionVenta, setCondicionVenta] = useState('Contado')
   const [limiteCredito, setLimiteCredito] = useState(0)
   const [vendedor, setVendedor] = useState('Gonzalez, Maria')
@@ -67,7 +91,7 @@ export const CreateClientModal: FC<CreateClientModalProps> = ({
     setIsEntregaIgualFiscal(true)
     setDireccionEntrega('')
     setReferenciasEntrega('')
-    setListaPrecios('Mayorista')
+    setListaPrecios('')
     setCondicionVenta('Contado')
     setLimiteCredito(0)
     setVendedor('Gonzalez, Maria')
@@ -89,12 +113,12 @@ export const CreateClientModal: FC<CreateClientModalProps> = ({
         setDireccionFiscal(client.address)
         setZona(client.zone)
         setVendedor(client.sellerName)
-        setLimiteCredito(client.creditLimit)
+        setLimiteCredito(moneyToNumber(client.creditLimit))
         // Tanda 12 (hallazgo propio): faltaban en el precargado de
         // edicion, ademas de faltar en buildClientInput — los dos
         // huecos del mismo bug (el modal editaba un cliente real y
         // mostraba los defaults de un cliente nuevo en esta tab).
-        setListaPrecios(client.priceList)
+        setListaPrecios(client.priceListId)
         setCondicionVenta(client.saleCondition)
         // Tanda 16 (PENDIENTES.md item 15): mismos dos huecos que
         // arriba, para los otros 10 campos que buildClientInput
@@ -115,7 +139,17 @@ export const CreateClientModal: FC<CreateClientModalProps> = ({
     }
   }, [isOpen, client])
 
+  // El error de carga se avisa una sola vez, no en cada render.
+  useEffect(() => {
+    if (priceListsError) toast.error('No se pudo cargar el listado de listas de precios.')
+  }, [priceListsError])
+
   const validateAndClose = () => {
+    if (!listaPrecios) {
+      toast.error('Elegi una lista de precios (todavia no se cargaron).')
+      setActiveTab('comercial')
+      return false
+    }
     if (!cuit || !razonSocial || cuit === '30-11111111-1') {
       setShowErrors(true)
       setActiveTab('general')
@@ -131,13 +165,14 @@ export const CreateClientModal: FC<CreateClientModalProps> = ({
     phone: telefono,
     zone: zona,
     sellerName: vendedor,
-    creditLimit: limiteCredito,
+    // BE-3: el formulario trabaja en pesos; el dominio y el wire, en Money.
+    creditLimit: moneyFromNumber(limiteCredito, 'ARS'),
     // Tanda 12 (hallazgo propio): listaPrecios/condicionVenta se
     // cargaban en ClientCommercialTab pero nunca llegaban a este
     // objeto — el usuario los completaba y el modal los descartaba en
     // silencio al guardar. Conectados ahora de punta a punta (ver
     // ClientFormInput/ClientAccount/ClientAccountDTO).
-    priceList: listaPrecios,
+    priceListId: listaPrecios,
     saleCondition: condicionVenta,
     // Tanda 16 (PENDIENTES.md item 15): los otros 10 campos "fantasma"
     // de ClientGeneralTab/ClientLogisticsTab/ClientSettingsTab, mismo
@@ -315,6 +350,7 @@ export const CreateClientModal: FC<CreateClientModalProps> = ({
         )}
         {activeTab === 'comercial' && (
           <ClientCommercialTab
+            priceLists={priceLists}
             listaPrecios={listaPrecios}
             setListaPrecios={setListaPrecios}
             condicionVenta={condicionVenta}

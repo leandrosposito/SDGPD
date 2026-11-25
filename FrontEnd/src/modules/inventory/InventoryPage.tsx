@@ -28,7 +28,10 @@ import {
   deleteProduct,
 } from '@/shared/api/products/products.service'
 import { fetchSuppliers } from '@/modules/suppliers/api/suppliers.service'
-import type { ProductFormValues } from './components/ProductFormModal.schema'
+import {
+  productFormValuesToServiceInput,
+  type ProductFormValues,
+} from './components/ProductFormModal.schema'
 import './InventoryPage.css'
 
 // ============================================================
@@ -144,6 +147,10 @@ export const InventoryPage: FC = () => {
     void queryClient.invalidateQueries({
       queryKey: cachedQueryKey({ queryName: 'products', empresaId }),
     })
+    // BE-3: los selectores de producto (alta de pedido y de OC) buscan server-side.
+    void queryClient.invalidateQueries({
+      queryKey: cachedQueryKey({ queryName: 'products-search', empresaId }),
+    })
     // Stock Actual (Tanda 3e: paso de useCachedQuery 'stock-by-branch' a
     // usePagedQuery#getStockedProductsPage) — se invalida por el mismo
     // prefijo [queryName, empresaId] que ya usa TabPurchases para
@@ -165,11 +172,18 @@ export const InventoryPage: FC = () => {
   const handleSaveProduct = async (values: ProductFormValues, productId?: string) => {
     if (!empresaId) throw new Error('Todavia no hay una sesion activa.')
     if (productId) {
-      const updated = await updateProduct(empresaId, productId, values)
+      // BE-3: la version que leyo la lista (409 version-conflict si cambio). Solo la usa http.
+      const version = products.find(p => p.id === productId)?.version
+      const updated = await updateProduct(
+        empresaId,
+        productId,
+        productFormValuesToServiceInput(values),
+        version
+      )
       invalidateProductCaches()
       return updated
     }
-    const created = await createProduct(empresaId, values)
+    const created = await createProduct(empresaId, productFormValuesToServiceInput(values))
     invalidateProductCaches()
     return created
   }
@@ -180,7 +194,7 @@ export const InventoryPage: FC = () => {
   // shared/api/products/products.service.ts#deleteProduct.
   const handleDeleteProduct = async (productId: string) => {
     if (!empresaId) throw new Error('Todavia no hay una sesion activa.')
-    await deleteProduct(empresaId, productId)
+    await deleteProduct(empresaId, productId, products.find(p => p.id === productId)?.version)
     invalidateProductCaches()
   }
 

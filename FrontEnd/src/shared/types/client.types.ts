@@ -4,6 +4,7 @@
 
 import type { DateRangeQueryFilters } from '@/shared/types/pagination.types'
 import type { ClientId } from '@/shared/types/ids.types'
+import type { Money } from '@/shared/utils/money'
 
 // Moneda de un importe (ISO 4217). El mock incluye ARS y USD (C1,
 // DECISIONES_TECNICAS.md) para poder probar que los importes se
@@ -54,7 +55,8 @@ export interface ClientAccount {
   phone: string
   zone: string
   sellerName: string
-  creditLimit: number
+  // BE-3 (ADR-BE-006): el limite de credito es Money (centavos + moneda).
+  creditLimit: Money
   // Tanda 12 (hallazgo propio): CreateClientModal ya tenia una tab
   // "Configuracion Comercial" con estos dos campos (ClientCommercialTab)
   // desde antes de esta tanda, pero buildClientInput() nunca los incluia
@@ -64,7 +66,9 @@ export interface ClientAccount {
   // fijo de opciones en el formulario, sin entidad de dominio propia
   // detras — "lista de precios" en este proyecto son margenes por
   // tramo, TabPriceLists.tsx, no entidades con id).
-  priceList: string
+  // BE-3: la lista de precios es una entidad de la empresa (GET /price-lists), no un texto.
+  // Antes `priceList: string` guardaba el nombre ('Mayorista').
+  priceListId: string
   saleCondition: string
   // Tanda 16 (PENDIENTES.md item 15): conecta los 10 campos "fantasma"
   // de CreateClientModal que buildClientInput() descartaba en silencio
@@ -90,7 +94,11 @@ export interface ClientAccount {
   totalCredit: number
   currentBalance: number
   daysOverdue: number
-  status: 'Al dia' | 'Con Deuda'
+  // BE-3 (A16): un CODIGO, nunca texto de display. El texto lo arma la tabla
+  // (CLIENT_ACCOUNT_STATUS_LABEL, modules/clients/clientStatusLabels.ts).
+  status: 'al-dia' | 'con-deuda'
+  // Concurrencia optimista (ADR-BE-005): solo la trae el backend (BE-3); el mock no la usa.
+  version?: number
   transactions: ClientTransaction[]
 }
 
@@ -168,7 +176,7 @@ export interface OverdueClientRow {
   overdueByCurrency: OverdueAmountByCurrency[] // suma SOLO facturas vencidas (M3), agrupadas por moneda (M5), nunca sumadas entre si
   oldestOverdueDays: number
   oldestBucket: AgingBucket
-  creditLimit: number
+  creditLimit: Money
   currentBalance: number
 }
 

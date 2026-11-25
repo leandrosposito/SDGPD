@@ -321,6 +321,24 @@ export const ProductFormModal: FC<ProductFormModalProps> = ({
             {errors.price && <span className="text-danger text-xs">{errors.price.message}</span>}
           </div>
         </div>
+
+        <div className="form-row">
+          <div className="form-group">
+            <label htmlFor="taxRatePercent" className="form-label">
+              Alicuota de IVA (%)
+            </label>
+            <input
+              id="taxRatePercent"
+              type="number"
+              step="0.01"
+              className={`form-input ${errors.taxRatePercent ? 'client-form-input--error' : ''}`}
+              {...register('taxRatePercent')}
+            />
+            {errors.taxRatePercent && (
+              <span className="text-danger text-xs">{errors.taxRatePercent.message}</span>
+            )}
+          </div>
+        </div>
       </form>
     </Modal>
   )

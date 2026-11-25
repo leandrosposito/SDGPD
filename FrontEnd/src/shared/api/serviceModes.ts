@@ -14,8 +14,9 @@
 // mensaje. Reglas de coherencia:
 // - 'auth' y 'session' van juntos (el login devuelve la sesion y la
 //   sesion necesita el token del login);
-// - 'users', 'roles', 'branches' y, desde BE-2, 'suppliers', 'vehicles',
-//   'drivers' y 'motivos' exigen 'auth' (necesitan el token).
+// - 'users', 'roles', 'branches', desde BE-2 'suppliers', 'vehicles', 'drivers'
+//   y 'motivos', y desde BE-3 'products', 'clients' y 'price-lists' exigen
+//   'auth' (necesitan el token).
 // Este archivo no lee import.meta.env: asi lo puede ejercitar `node`
 // (scripts/smoke/be-1b.smoke.mjs).
 // ============================================================
@@ -30,6 +31,10 @@ export const CONNECTABLE_SERVICES = [
   'vehicles',
   'drivers',
   'motivos',
+  // BE-3: maestros de producto, cliente y listas de precios.
+  'products',
+  'clients',
+  'price-lists',
 ] as const
 export type ServiceName = (typeof CONNECTABLE_SERVICES)[number]
 
@@ -69,6 +74,9 @@ export function parseHttpServices(raw: string | undefined): ReadonlySet<ServiceN
     'vehicles',
     'drivers',
     'motivos',
+    'products',
+    'clients',
+    'price-lists',
   ] as const) {
     if (services.has(name) && !services.has('auth')) {
       throw new ServiceModesError(`"${name}" necesita "auth" (va con el token de la sesion)`)

@@ -1,5 +1,10 @@
 import { asClientId } from '@/shared/types/ids.types'
 import type { ClientAccount } from '@/shared/types/client.types'
+import { moneyFromNumber } from '@/shared/utils/money'
+import { MOCK_PRICE_LIST_IDS } from '@/data/mock/priceLists.data'
+
+// BE-3: el limite de credito es Money; el seed sigue escrito en pesos.
+const ars = (value: number) => moneyFromNumber(value, 'ARS')
 
 // ============================================================
 // MOCK DATA — Clients (29 cuentas corrientes)
@@ -68,8 +73,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 4321-8765',
     zone: 'Norte',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 100000,
-    priceList: 'Mayorista',
+    creditLimit: ars(100000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -89,7 +94,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 45000,
     daysOverdue: 2,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-0101',
@@ -113,8 +118,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 5555-4444',
     zone: 'Centro',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 200000,
-    priceList: 'Mayorista',
+    creditLimit: ars(200000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -134,7 +139,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 120000,
     daysOverdue: 45,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-0201',
@@ -158,8 +163,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 2233-4455',
     zone: 'Sur',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 50000,
-    priceList: 'Mayorista',
+    creditLimit: ars(50000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -179,7 +184,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 130000,
     daysOverdue: 75,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-0301',
@@ -203,8 +208,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 5555-4444',
     zone: 'Centro',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 200000,
-    priceList: 'Mayorista',
+    creditLimit: ars(200000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -224,7 +229,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 150000,
     currentBalance: 0,
     daysOverdue: 0,
-    status: 'Al dia',
+    status: 'al-dia',
     transactions: [
       {
         id: 'tx-0401',
@@ -258,8 +263,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 3344-5566',
     zone: 'Sur',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 80000,
-    priceList: 'Mayorista',
+    creditLimit: ars(80000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -279,7 +284,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 95000,
     daysOverdue: 120,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-0501',
@@ -303,8 +308,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 4455-6677',
     zone: 'Norte',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 150000,
-    priceList: 'Mayorista',
+    creditLimit: ars(150000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -324,7 +329,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 90000,
     daysOverdue: 75,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-0601',
@@ -359,8 +364,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 5566-7788',
     zone: 'Centro',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 100000,
-    priceList: 'Mayorista',
+    creditLimit: ars(100000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -380,7 +385,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 20000,
     currentBalance: 40000,
     daysOverdue: 15,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-0701',
@@ -414,8 +419,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 6677-8899',
     zone: 'Norte',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 100000,
-    priceList: 'Mayorista',
+    creditLimit: ars(100000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -435,7 +440,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 55000,
     currentBalance: -15000,
     daysOverdue: 0,
-    status: 'Al dia',
+    status: 'al-dia',
     transactions: [
       {
         id: 'tx-0801',
@@ -469,8 +474,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 7788-9900',
     zone: 'Norte',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 60000,
-    priceList: 'Mayorista',
+    creditLimit: ars(60000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -490,7 +495,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 0,
     daysOverdue: 0,
-    status: 'Al dia',
+    status: 'al-dia',
     transactions: [],
   },
   // --- Tramo 90+ + excede limite de credito ---
@@ -502,8 +507,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 8899-0011',
     zone: 'Sur',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 40000,
-    priceList: 'Mayorista',
+    creditLimit: ars(40000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -523,7 +528,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 90000,
     daysOverdue: 150,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-1001',
@@ -547,8 +552,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 9900-1122',
     zone: 'Centro',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 80000,
-    priceList: 'Mayorista',
+    creditLimit: ars(80000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -568,7 +573,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 35000,
     daysOverdue: 0,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-1101',
@@ -592,8 +597,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 1122-3344',
     zone: 'Centro',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 150000,
-    priceList: 'Mayorista',
+    creditLimit: ars(150000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -613,7 +618,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 75000,
     daysOverdue: 50,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-1201',
@@ -637,8 +642,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 2233-1122',
     zone: 'Sur',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 40000,
-    priceList: 'Mayorista',
+    creditLimit: ars(40000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -658,7 +663,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 22000,
     daysOverdue: 8,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-1301',
@@ -682,8 +687,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 3322-1100',
     zone: 'Norte',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 90000,
-    priceList: 'Mayorista',
+    creditLimit: ars(90000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -703,7 +708,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 54000,
     daysOverdue: 68,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-1401',
@@ -727,8 +732,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 4433-2211',
     zone: 'Centro',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 150000,
-    priceList: 'Mayorista',
+    creditLimit: ars(150000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -748,7 +753,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 110000,
     daysOverdue: 110,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-1501',
@@ -783,8 +788,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 5544-3322',
     zone: 'Sur',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 100000,
-    priceList: 'Mayorista',
+    creditLimit: ars(100000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -804,7 +809,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 40000,
     currentBalance: 40000,
     daysOverdue: 25,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-1601',
@@ -848,8 +853,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 6655-4433',
     zone: 'Norte',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 70000,
-    priceList: 'Mayorista',
+    creditLimit: ars(70000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -869,7 +874,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 60000,
     currentBalance: 0,
     daysOverdue: 0,
-    status: 'Al dia',
+    status: 'al-dia',
     transactions: [
       {
         id: 'tx-1701',
@@ -903,8 +908,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 7766-5544',
     zone: 'Centro',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 120000,
-    priceList: 'Mayorista',
+    creditLimit: ars(120000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -924,7 +929,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 38000,
     daysOverdue: 20,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-1801',
@@ -948,8 +953,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 8877-6655',
     zone: 'Sur',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 100000,
-    priceList: 'Mayorista',
+    creditLimit: ars(100000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -969,7 +974,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 75000,
     daysOverdue: 50,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-1901',
@@ -1003,8 +1008,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 9988-7766',
     zone: 'Norte',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 60000,
-    priceList: 'Mayorista',
+    creditLimit: ars(60000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -1024,7 +1029,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 48000,
     daysOverdue: 80,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-2001',
@@ -1048,8 +1053,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 0099-8877',
     zone: 'Centro',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 300000,
-    priceList: 'Mayorista',
+    creditLimit: ars(300000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -1069,7 +1074,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 250000,
     daysOverdue: 200,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-2101',
@@ -1093,8 +1098,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 1100-9988',
     zone: 'Sur',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 50000,
-    priceList: 'Mayorista',
+    creditLimit: ars(50000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -1114,7 +1119,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 0,
     daysOverdue: 0,
-    status: 'Al dia',
+    status: 'al-dia',
     transactions: [],
   },
   // --- Multi-tramo (1-30 y 31-60) + excede limite de credito ---
@@ -1126,8 +1131,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 2211-0099',
     zone: 'Centro',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 60000,
-    priceList: 'Mayorista',
+    creditLimit: ars(60000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -1147,7 +1152,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 75000,
     daysOverdue: 40,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-2301',
@@ -1182,8 +1187,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 3300-2211',
     zone: 'Norte',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 80000,
-    priceList: 'Mayorista',
+    creditLimit: ars(80000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -1203,7 +1208,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 50000,
     currentBalance: 0,
     daysOverdue: 0,
-    status: 'Al dia',
+    status: 'al-dia',
     transactions: [
       {
         id: 'tx-2401',
@@ -1237,8 +1242,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 4400-3322',
     zone: 'Sur',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 60000,
-    priceList: 'Mayorista',
+    creditLimit: ars(60000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -1258,7 +1263,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 41000,
     daysOverdue: 55,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-2501',
@@ -1282,8 +1287,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 5500-4433',
     zone: 'Centro',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 150000,
-    priceList: 'Mayorista',
+    creditLimit: ars(150000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -1303,7 +1308,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 80000,
     currentBalance: 60000,
     daysOverdue: 0,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-2601',
@@ -1348,8 +1353,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 6600-5544',
     zone: 'Norte',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 120000,
-    priceList: 'Mayorista',
+    creditLimit: ars(120000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -1369,7 +1374,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 100000,
     daysOverdue: 130,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-2701',
@@ -1404,8 +1409,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 7700-6655',
     zone: 'Sur',
     sellerName: 'Ramirez, Carlos',
-    creditLimit: 40000,
-    priceList: 'Mayorista',
+    creditLimit: ars(40000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -1425,7 +1430,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 18000,
     daysOverdue: 5,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-2801',
@@ -1449,8 +1454,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     phone: '11 8800-7766',
     zone: 'Centro',
     sellerName: 'Gonzalez, Maria',
-    creditLimit: 50000,
-    priceList: 'Mayorista',
+    creditLimit: ars(50000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -1470,7 +1475,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 0,
     currentBalance: 27000,
     daysOverdue: 12,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-2901',
@@ -1500,8 +1505,8 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     // igual que en el resto del mock; no representan un monto real en
     // una moneda especifica, tal cual ya funcionaban antes de esta
     // tarea.
-    creditLimit: 90000,
-    priceList: 'Mayorista',
+    creditLimit: ars(90000),
+    priceListId: MOCK_PRICE_LIST_IDS.mayorista,
     saleCondition: 'Contado',
     // Tanda 16 (PENDIENTES.md item 15): mismo criterio que el backfill
     // de priceList/saleCondition en Tanda 12 — valores uniformes en
@@ -1521,7 +1526,7 @@ export const CLIENTS_MOCK_DATA: ClientAccount[] = [
     totalCredit: 20000,
     currentBalance: 31000,
     daysOverdue: 70,
-    status: 'Con Deuda',
+    status: 'con-deuda',
     transactions: [
       {
         id: 'tx-3001',

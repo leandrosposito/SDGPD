@@ -306,6 +306,8 @@ Verificado el 2026-10-07: `CreateOrderModal.tsx` tiene `useState` para `address`
 
 Introducido en la Tanda 14. `getPurchaseSuggestionsPage`, `exportPurchaseSuggestions`, `createOrder` y `purchaseOrders.service.ts#hasInactiveProduct` (que usan `createPurchaseOrder`/`generatePurchaseOrderFromSuggestion`) llaman a `fetchProducts`, que trae el catálogo entero por `httpClient`, para saber qué productos están activos. Contradice las reglas 3.1 y 3.11. **Decisión y forma del contrato objetivo: `docs/adr/ADR-016-filtro-estado-server-side.md`.** No se reescribió el mock (no fue pedido y con 19 productos no cambia nada observable). La condición es que el código nuevo no repita el patrón y que, cuando se toque cualquiera de esas funciones por otro motivo, se reemplace por un lookup acotado (`getProductStatusByIds`). ADR-016 también actualiza la postura del ítem 7 sobre los dropdowns con catálogo completo: aceptable en el mock, no con backend real.
 
+
+**Actualización BE-3 (2026-11-25):** los selectores de cliente y de producto del alta de pedido y del alta de OC ya usan la búsqueda acotada (`searchClients`/`searchProducts`, ADR-016 punto 2). Siguen llamando a `fetchProducts` `createOrder`, `createPurchaseOrder`, `generatePurchaseOrderFromSuggestion` y Reposición; el lookup `getProductStatusByIds` sigue sin existir.
 ### 19. 5 líneas de pedido del seed apuntan a SKUs que no existen en el catálogo, y `createOrder` acepta SKUs desconocidos — CERRADO (Tandas 20 y 21, 2026-10-07)
 
 **Cierre:** Tanda 20 corrigió el dato (`YER-TAR-1K` → `YER-MAT-1K`, `GAL-SUR-200` → `GAL-AGU-200`, solo `sku`/`name`, totales intactos). V17 D2.3 pasó a verde **sin modificar el check**. Tanda 21 agregó `reason: 'product-not-found'` a `createOrder` (enmienda de ADR-015), con 3 checks nuevos en V17 que fallan contra el código previo. Ver `VERIFICACION_TANDA_20.md`/`VERIFICACION_TANDA_21.md`. Los mismos SKUs huérfanos en otros mocks quedan en el ítem 20.
@@ -333,6 +335,8 @@ Registrado el 2026-10-09 (Tanda 22), como excepción del Gate 5 (`PROTOCOLO.md` 
 - **Disparador:** la conexión de cada módulo al backend (ADR-BE-006 §49-51). Cada módulo pasa sus importes a `Money`, y los totales vienen del servidor o de la función de `packages/contracts`.
 - **Decisión:** no se migran antes.
 
+
+**Actualización BE-3 (2026-11-25):** `Money` ya está en el dominio de producto (`cost`/`price`) y de cliente (`creditLimit`), con el puente `moneyFromWire`/`moneyToWire`/`moneyToNumber`. Siguen en `number` los importes de pedidos, OC, caja y saldos de cuenta, y siguen las 3 multiplicaciones en float de arriba.
 ### 22. Respuestas de `httpClient.request<T>` de viajes, entregas, vehículos y choferes tipan ids branded sin validarlos — Severidad: Media (hoy en mock), Alta al conectar
 
 Registrado el 2026-10-09 (Tanda 23; punto ciego G1 de la Tanda 22). Estos 4 services no tienen DTO ni mapper: el genérico de `httpClient.request<T>` declara el tipo de dominio (con `TripId`, `DeliveryId`, `VehicleId`, etc.) sobre un JSON que en modo `http` nadie valida. `clients`/`orders` sí construyen los ids con `as<Tipo>Id(dto.id)` en su mapper.
@@ -356,6 +360,14 @@ Registrado el 2026-10-09 (Tanda 23, 23.2 no hecho). Centinela vacío casteado a 
 ### 24. Rango de un preset fijo memoizado entre días — Severidad: Baja
 
 Registrado el 2026-10-09 (Tanda 25). El rango de un preset fijo se calcula al renderizar y queda memoizado: una pantalla abierta de un día para otro (p. ej. Logística con 'Hoy') sigue filtrando por la fecha del día anterior hasta recargar o tocar un filtro. Preexistente a la Tanda 24. Sin disparador definido; decisión pendiente.
+
+### 25. `fetchClientsCatalog` sin consumidor de producción — Severidad: Baja (Gate 5)
+
+Registrado el 2026-11-25 (BE-3). El selector de cliente del alta de pedido pasó a `searchClients` y el detalle del pedido a `getClientById` (ADR-016), así que `modules/clients/api/clients.directory.ts#fetchClientsCatalog` quedó sin ningún call-site que llegue a la UI. Solo lo ejercita `scripts/verificacion/v17-clientes-inactivos.mjs` (D2: que el catálogo siga devolviendo al cliente dado de baja). **Disparador para borrarla:** cuando se reescriba ese chequeo de v17 contra `getClientById`/`searchClients`. Se dejó para no tocar un chequeo de ADR-015 en una tanda de otro alcance.
+
+### 26. Con `products`/`clients` por http, partes de la pantalla siguen mock o en cero — Severidad: Media (mientras no lleguen BE-4 y BE-9)
+
+Registrado el 2026-11-25 (BE-3). Es la consecuencia buscada de conectar solo el maestro, pero hay que tenerla presente al probar con el backend: (1) Stock Actual muestra el catálogo real con stock 0 y Bajo Stock Mínimo queda vacío (BE-4); Reposición y los lotes siguen en mock con ids de mock; (2) Cuentas Corrientes y Morosos leen el store mock de clientes, así que un cliente creado por http no aparece ahí (BE-9); (3) el Directorio no aplica el filtro por vendedor por http (no está en la lista blanca del contrato) y `con-deuda` no encuentra a nadie; (4) pedidos, OC y entregas siguen en mock y referencian SKUs/ids de mock, así que `createOrder` (que valida SKU contra `fetchProducts`) puede rechazar un SKU que solo existe en el seed; (5) `fetchProducts`/`fetchClientsCatalog` por http recorren todas las páginas (hasta 10.000): transicional, ADR-016. **Disparador:** BE-4 (stock y lotes), BE-5 (pedidos) y BE-9 (cuenta corriente).
 
 ## Reportados pero no reproducidos (verificados y descartados)
 
@@ -425,5 +437,7 @@ escáner físico normalmente no dispara dos `Enter` en un intervalo tan corto.
 | 22 | `httpClient.request<T>` de viajes/entregas/vehículos/choferes tipan ids branded sin validar (sin DTO ni mapper) | Vigente — se resuelve al conectar cada módulo | Media / Alta al conectar |
 | 23 | `'' as Trip['id']` en `TripDetailPanel.tsx:119` (la regla de ESLint no veía el cast indexado) | **Cerrado** (Tanda 25: subcomponente `TripLivePosition` + regla extendida) | — |
 | 24 | Rango de preset fijo memoizado: una pantalla abierta de un día para otro filtra por el día anterior | Vigente — sin disparador, decisión pendiente | Baja |
+| 25 | `fetchClientsCatalog` sin consumidor de producción (solo v17) | Vigente — se borra al reescribir ese chequeo | Baja |
+| 26 | Con `products`/`clients` por http, stock, cuentas corrientes y filtros de vendedor/estado siguen mock o en cero | Vigente — se resuelve con BE-4/BE-5/BE-9 | Media |
 | — | `NewTransactionModal` formato de hora | No reproduce | — |
 | — | `OrderProductsSection` `await` faltante | No reproduce (resuelto o nunca existió así) | — |

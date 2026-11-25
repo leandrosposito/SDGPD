@@ -1,4 +1,5 @@
 import { type FC } from 'react'
+import { CLIENT_ACCOUNT_STATUS_LABEL, CLIENT_ACCOUNT_STATUS_ORDER } from '../clientStatusLabels'
 
 interface ClientFiltersProps {
   searchQuery: string
@@ -67,8 +68,11 @@ export const ClientFilters: FC<ClientFiltersProps> = ({
           onChange={e => onStatusChange(e.target.value)}
         >
           <option value="">Todos los Estados</option>
-          <option value="Al dia">Al dia</option>
-          <option value="Con Deuda">Con Deuda</option>
+          {CLIENT_ACCOUNT_STATUS_ORDER.map(code => (
+            <option key={code} value={code}>
+              {CLIENT_ACCOUNT_STATUS_LABEL[code]}
+            </option>
+          ))}
         </select>
       </div>
     </div>

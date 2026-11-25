@@ -1,6 +1,9 @@
 import { type FC } from 'react'
+import type { PriceList } from '@/shared/types/priceList.types'
 
 interface ClientCommercialTabProps {
+  // BE-3: la lista de precios es una entidad de la empresa; el valor es su id.
+  priceLists: PriceList[]
   listaPrecios: string
   setListaPrecios: (val: string) => void
   condicionVenta: string
@@ -12,6 +15,7 @@ interface ClientCommercialTabProps {
 }
 
 export const ClientCommercialTab: FC<ClientCommercialTabProps> = ({
+  priceLists,
   listaPrecios,
   setListaPrecios,
   condicionVenta,
@@ -30,9 +34,11 @@ export const ClientCommercialTab: FC<ClientCommercialTabProps> = ({
           value={listaPrecios}
           onChange={e => setListaPrecios(e.target.value)}
         >
-          <option value="Mayorista">Mayorista</option>
-          <option value="Distribuidor">Distribuidor</option>
-          <option value="Minorista">Minorista</option>
+          {priceLists.map(list => (
+            <option key={list.id} value={list.id}>
+              {list.name}
+            </option>
+          ))}
         </select>
       </div>
 

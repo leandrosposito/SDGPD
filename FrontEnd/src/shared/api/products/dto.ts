@@ -32,8 +32,12 @@ export interface ProductDTO {
   // nunca el nombre del proveedor.
   proveedor_id: string
   lotes: ProductLotDTO[]
+  // Pesos (unidad principal), forma del mock. El dominio los guarda como Money
+  // (BE-3): el mapper convierte.
   costo: number
   precio: number
+  // BE-3: alicuota de IVA en basis points (2100 = 21 %).
+  alicuota_iva_bp: number
   margen_mayorista?: number
   margen_distribuidor?: number
   margen_minorista?: number
@@ -112,6 +116,7 @@ export interface ProductPayloadDTO {
   proveedor_id: string
   costo: number
   precio: number
+  alicuota_iva_bp: number
   margen_mayorista?: number
   margen_distribuidor?: number
   margen_minorista?: number

@@ -1,5 +1,8 @@
 import { z } from 'zod'
 import type { InventoryItem } from '@/shared/types/inventory.types'
+import type { ProductFormInput as ProductServiceInput } from '@/shared/api/products/products.service'
+import { DEFAULT_TAX_RATE_BP } from '@sdgpd/contracts'
+import { moneyFromNumber, moneyToNumber } from '@/shared/utils/money'
 
 // ============================================================
 // ProductFormModal.schema — RF-PRD-001 (ABM Central de Productos)
@@ -52,6 +55,12 @@ const baseProductFormSchema = z.object({
   // react-hook-form y mantiene el comportamiento previo (vacio => 0).
   cost: z.coerce.number().min(0, 'El costo no puede ser negativo.'),
   price: z.coerce.number().min(0, 'El precio no puede ser negativo.'),
+  // BE-3: alicuota de IVA en % (21 = 21 %). El service la guarda en basis points (2100). El
+  // contrato acepta de 0 a 100 %.
+  taxRatePercent: z.coerce
+    .number()
+    .min(0, 'La alicuota no puede ser negativa.')
+    .max(100, 'La alicuota no puede superar el 100 %.'),
   // stock/minStock ya no se cargan aca (E1/E2): son de la sucursal, no
   // del catalogo. Un producto nuevo arranca sin stock en ninguna
   // sucursal (E5, "sin registro = 0") hasta que se cargue por otra via
@@ -115,6 +124,7 @@ export function productFormDefaultValues(product?: InventoryItem | null): Produc
       status: 'active',
       cost: 0,
       price: 0,
+      taxRatePercent: DEFAULT_TAX_RATE_BP / 100,
     }
   }
   return {
@@ -126,7 +136,20 @@ export function productFormDefaultValues(product?: InventoryItem | null): Produc
     unitOfMeasure: product.unitOfMeasure || 'Unidad',
     supplierId: product.supplierId || '',
     status: product.status || 'active',
-    cost: product.cost,
-    price: product.price,
+    cost: moneyToNumber(product.cost),
+    price: moneyToNumber(product.price),
+    taxRatePercent: product.taxRateBp / 100,
+  }
+}
+
+// BE-3: el formulario trabaja en pesos y en %; el service (y el wire), en Money y basis points.
+// UNICO lugar que traduce de una forma a la otra.
+export function productFormValuesToServiceInput(values: ProductFormValues): ProductServiceInput {
+  const { taxRatePercent, ...rest } = values
+  return {
+    ...rest,
+    cost: moneyFromNumber(values.cost, 'ARS'),
+    price: moneyFromNumber(values.price, 'ARS'),
+    taxRateBp: Math.round(taxRatePercent * 100),
   }
 }

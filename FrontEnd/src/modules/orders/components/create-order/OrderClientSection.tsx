@@ -1,23 +1,26 @@
-import { useMemo, useState, type FC } from 'react'
+import { useState, type FC } from 'react'
 import type { ClientAccount } from '@/shared/types/client.types'
+import type { PriceList } from '@/shared/types/priceList.types'
+import { useCachedQuery, CACHE_STALE_TIME } from '@/shared/hooks/useCachedQuery'
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
+import { useSessionStore } from '@/shared/state/useSessionStore'
+import { searchClients } from '@/modules/clients/api/clients.service'
 
 // ============================================================
 // OrderClientSection — Client & Commercial Information
 //
-// Cliente: combobox de busqueda contra un catalogo ya cargado en
-// memoria (Tanda 5, AUDIT_4_IDS_RELACIONES.md hallazgo ALTO #1) — mismo
-// patron que el buscador de producto de PurchaseOrderFormModal.tsx
-// (texto libre que filtra products/suppliers en memoria, lista de
-// resultados acotada, click para elegir). Ya no es un <input> de texto
-// libre sin relacion real: eligiendo un ClientAccount se completa
-// clientId + el snapshot (nombre/direccion/zona) a partir del cliente
-// real, no de lo que el usuario tipeo.
+// Cliente: combobox con busqueda SERVER-SIDE acotada (BE-3, ADR-016): lo
+// que se tipea (con debounce) viaja a searchClients, que devuelve hasta
+// CLIENT_MATCH_LIMIT clientes ACTIVOS (un cliente dado de baja no recibe
+// pedidos nuevos, ADR-015) — ya no se baja el catalogo completo de clientes
+// para filtrarlo en memoria. Eligiendo un ClientAccount se completa clientId
+// + el snapshot (nombre/direccion/zona) a partir del cliente real, no de lo
+// que el usuario tipeo (Tanda 5, AUDIT_4_IDS_RELACIONES.md hallazgo ALTO #1).
 // ============================================================
 
 const CLIENT_MATCH_LIMIT = 8
 
 interface OrderClientSectionProps {
-  clients: ClientAccount[]
   selectedClient: ClientAccount | null
   onSelectClient: (client: ClientAccount) => void
   onClearClient: () => void
@@ -25,14 +28,15 @@ interface OrderClientSectionProps {
   onSellerChange: (s: string) => void
   paymentMethod: string
   onPaymentMethodChange: (pm: string) => void
-  priceList: string
-  onPriceListChange: (pl: string) => void
+  // BE-3: las listas de precios son una entidad de la empresa; el valor es su id.
+  priceLists: PriceList[]
+  priceListId: string
+  onPriceListChange: (priceListId: string) => void
   // Mock alert states
   hasDebtAlert: boolean
 }
 
 export const OrderClientSection: FC<OrderClientSectionProps> = ({
-  clients,
   selectedClient,
   onSelectClient,
   onClearClient,
@@ -40,19 +44,28 @@ export const OrderClientSection: FC<OrderClientSectionProps> = ({
   onSellerChange,
   paymentMethod,
   onPaymentMethodChange,
-  priceList,
+  priceLists,
+  priceListId,
   onPriceListChange,
   hasDebtAlert,
 }) => {
+  const empresaId = useSessionStore(s => s.session?.company.id)
   const [clientQuery, setClientQuery] = useState('')
+  const debouncedQuery = useDebouncedValue(clientQuery.trim(), 300)
 
-  const clientMatches = useMemo(() => {
-    const q = clientQuery.trim().toLowerCase()
-    if (!q) return []
-    return clients
-      .filter(c => c.clientName.toLowerCase().includes(q) || c.cuit.toLowerCase().includes(q))
-      .slice(0, CLIENT_MATCH_LIMIT)
-  }, [clients, clientQuery])
+  // Sin texto no se pide nada. La key lleva el texto buscado: cada busqueda se cachea sola.
+  const { data: searchResults } = useCachedQuery(
+    'clients-search',
+    debouncedQuery,
+    signal =>
+      searchClients(
+        empresaId ?? '',
+        { q: debouncedQuery, isActive: true, limit: CLIENT_MATCH_LIMIT },
+        signal
+      ),
+    { enabled: debouncedQuery !== '', staleTime: CACHE_STALE_TIME.OPERATIONAL }
+  )
+  const clientMatches = clientQuery.trim() === '' ? [] : (searchResults ?? [])
 
   function handleSelectClient(client: ClientAccount) {
     onSelectClient(client)
@@ -138,12 +151,14 @@ export const OrderClientSection: FC<OrderClientSectionProps> = ({
           <label className="co-label">Lista de Precios</label>
           <select
             className="co-input"
-            value={priceList}
+            value={priceListId}
             onChange={e => onPriceListChange(e.target.value)}
           >
-            <option value="Mayorista">Mayorista</option>
-            <option value="Distribuidor">Distribuidor</option>
-            <option value="Especial">Especial</option>
+            {priceLists.map(list => (
+              <option key={list.id} value={list.id}>
+                {list.name}
+              </option>
+            ))}
           </select>
         </div>
       </div>

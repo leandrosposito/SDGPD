@@ -5,21 +5,17 @@ import { Modal } from '@/shared/components/ui/Modal'
 import { useCachedQuery, CACHE_STALE_TIME } from '@/shared/hooks/useCachedQuery'
 import { cachedQueryKey } from '@/shared/api/queryKeys'
 import { useSessionStore } from '@/shared/state/useSessionStore'
-import type { InventoryItem } from '@/shared/types/inventory.types'
 import type { Order } from '@/shared/types/order.types'
 import type { ClientAccount } from '@/shared/types/client.types'
-import { fetchProducts } from '@/shared/api/products/products.service'
-import { fetchClientsCatalog } from '@/modules/clients/api/clients.service'
+import type { PriceList } from '@/shared/types/priceList.types'
+import { fetchPriceLists } from '@/shared/api/price-lists/price-lists.service'
+import { isOverCreditLimit } from '@/shared/utils/creditLimit'
 import { createOrder, type OrderFormInput } from '@/modules/orders/api/orders.service'
 import { todayLocalDateString } from '@/shared/utils/date'
-import {
-  isClientSelectableForOrder,
-  describeCreateOrderReason,
-} from '@/shared/utils/orderEligibility'
+import { describeCreateOrderReason } from '@/shared/utils/orderEligibility'
 
 // Referencia estable: ver mismo patron en ComprasPage/InventoryPage.
-const EMPTY_PRODUCTS: InventoryItem[] = []
-const EMPTY_CLIENTS: ClientAccount[] = []
+const EMPTY_PRICE_LISTS: PriceList[] = []
 import { OrderClientSection } from './OrderClientSection'
 import { OrderDatesSection } from './OrderDatesSection'
 import { OrderProductsSection, type OrderProductItem } from './OrderProductsSection'
@@ -42,67 +38,45 @@ export const CreateOrderModal: FC<CreateOrderModalProps> = ({ isOpen, onClose, o
   const queryClient = useQueryClient()
   const [isSaving, setIsSaving] = useState(false)
 
-  // Products available to add to the order (RF-PRD-001 master data).
-  // Tanda 2.5, useCachedQuery: mismo queryName 'products' que
-  // InventoryPage/ComprasPage — 3er consumidor del mismo catalogo,
-  // ahora deduplicado en vez de un 3er fetch independiente (ver
-  // RELEVAMIENTO_CACHE.md, C1).
-  const { data: productsData, error: productsError } = useCachedQuery(
-    'products',
+  // BE-3 (ADR-016): los selectores de cliente (OrderClientSection) y de producto
+  // (OrderProductsSection) hacen busqueda server-side acotada (searchClients /
+  // searchProducts, con tope de resultados): este modal ya no baja el catalogo
+  // completo de clientes ni de productos. Solo pide las listas de precios (3 filas,
+  // alcance empresa).
+  const { data: priceListsData, error: priceListsError } = useCachedQuery(
+    'price-lists',
     undefined,
-    signal => fetchProducts(empresaId ?? '', signal),
+    signal => fetchPriceLists(empresaId ?? '', signal),
     { staleTime: CACHE_STALE_TIME.CATALOG }
   )
-  // Tanda 14 (hallazgo Tanda 12 a medias): un producto dado de baja
-  // (estado inactive) no debe poder agregarse a un pedido nuevo — el
-  // catalogo completo (con inactivos) sigue siendo el correcto para
-  // InventoryPage/ComprasPage (administracion del catalogo), pero el
-  // selector de este modal es un punto de alta, no de administracion.
-  const products = useMemo(
-    () => (productsData ?? EMPTY_PRODUCTS).filter(p => p.status === 'active'),
-    [productsData]
-  )
+  const priceLists = priceListsData ?? EMPTY_PRICE_LISTS
 
   useEffect(() => {
-    if (productsError) toast.error('No se pudo cargar el listado de productos.')
-  }, [productsError])
-
-  // Clientes reales disponibles para elegir (Tanda 5,
-  // AUDIT_4_IDS_RELACIONES.md hallazgo ALTO #1) — mismo criterio de
-  // catalogo completo sin paginar que products (combobox, no listado —
-  // DEUDA, ver ADR-016).
-  const { data: clientsData, error: clientsError } = useCachedQuery(
-    'clients-catalog',
-    undefined,
-    signal => fetchClientsCatalog(empresaId ?? '', signal),
-    { staleTime: CACHE_STALE_TIME.CATALOG }
-  )
-  // Tanda 17 (ADR-015 punto 1): un cliente dado de baja no recibe
-  // pedidos nuevos. Se filtra aca y no en fetchClientsCatalog porque
-  // OrderDetailPanel usa la MISMA cache para resolver el cliente de
-  // pedidos viejos, y ese si tiene que encontrar a los inactivos.
-  const clients = useMemo(
-    () => (clientsData ?? EMPTY_CLIENTS).filter(isClientSelectableForOrder),
-    [clientsData]
-  )
-
-  useEffect(() => {
-    if (clientsError) toast.error('No se pudo cargar el listado de clientes.')
-  }, [clientsError])
+    if (priceListsError) toast.error('No se pudo cargar el listado de listas de precios.')
+  }, [priceListsError])
 
   // Client Section State — selectedClient es la relacion tipada real
   // (Order.clientId), no texto libre (Tanda 5).
   const [selectedClient, setSelectedClient] = useState<ClientAccount | null>(null)
   const [seller, setSeller] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('')
-  const [priceList, setPriceList] = useState('Mayorista')
+  // Id de la lista de precios elegida a mano. Vacio = todavia no eligio: vale la lista del cliente
+  // elegido o, si no hay cliente, 'Mayorista' (el default de siempre) o la primera. Derivado al
+  // renderizar, sin efecto.
+  const [chosenPriceListId, setChosenPriceListId] = useState('')
+  const priceListId =
+    chosenPriceListId ||
+    selectedClient?.priceListId ||
+    (priceLists.find(list => list.name === 'Mayorista') ?? priceLists[0])?.id ||
+    ''
+  const priceListPercentBp = priceLists.find(list => list.id === priceListId)?.percentBp
 
   // Alerta de deuda derivada del cliente REAL elegido (antes era un
   // match de texto contra lo que el usuario tipeaba, sin relacion con
   // ningun dato real) — currentBalance/creditLimit ya existen en
   // ClientAccount (client.types.ts).
   const hasDebtAlert = selectedClient
-    ? selectedClient.currentBalance > selectedClient.creditLimit
+    ? isOverCreditLimit(selectedClient.currentBalance, selectedClient.creditLimit)
     : false
 
   // Dates Section State
@@ -135,7 +109,7 @@ export const CreateOrderModal: FC<CreateOrderModalProps> = ({ isOpen, onClose, o
     setSelectedClient(null)
     setSeller('')
     setPaymentMethod('')
-    setPriceList('Mayorista')
+    setChosenPriceListId('')
     setOrderDate(todayLocalDateString())
     setDeliveryDate('')
     setInitialStatus('pending')
@@ -200,11 +174,11 @@ export const CreateOrderModal: FC<CreateOrderModalProps> = ({ isOpen, onClose, o
         if (result.reason === 'inactive-client' || result.reason === 'client-not-found') {
           setSelectedClient(null)
           void queryClient.invalidateQueries({
-            queryKey: cachedQueryKey({ queryName: 'clients-catalog', empresaId }),
+            queryKey: cachedQueryKey({ queryName: 'clients-search', empresaId }),
           })
         } else if (result.reason === 'inactive-product' || result.reason === 'product-not-found') {
           void queryClient.invalidateQueries({
-            queryKey: cachedQueryKey({ queryName: 'products', empresaId }),
+            queryKey: cachedQueryKey({ queryName: 'products-search', empresaId }),
           })
         }
         return
@@ -223,16 +197,20 @@ export const CreateOrderModal: FC<CreateOrderModalProps> = ({ isOpen, onClose, o
     <Modal isOpen={isOpen} onClose={handleClose} title="Nuevo Pedido" size="xl">
       <div className="create-order">
         <OrderClientSection
-          clients={clients}
           selectedClient={selectedClient}
-          onSelectClient={setSelectedClient}
+          onSelectClient={client => {
+            setSelectedClient(client)
+            // Elegir un cliente vuelve a su lista de precios (puede cambiarla despues a mano).
+            setChosenPriceListId('')
+          }}
           onClearClient={() => setSelectedClient(null)}
           seller={seller}
           onSellerChange={setSeller}
           paymentMethod={paymentMethod}
           onPaymentMethodChange={setPaymentMethod}
-          priceList={priceList}
-          onPriceListChange={setPriceList}
+          priceLists={priceLists}
+          priceListId={priceListId}
+          onPriceListChange={setChosenPriceListId}
           hasDebtAlert={hasDebtAlert}
         />
 
@@ -248,8 +226,7 @@ export const CreateOrderModal: FC<CreateOrderModalProps> = ({ isOpen, onClose, o
         <OrderProductsSection
           items={items}
           onItemsChange={setItems}
-          priceList={priceList}
-          products={products}
+          priceListPercentBp={priceListPercentBp}
         />
 
         <OrderTotalsSection subtotal={subtotal} discount={discount} taxRate={0.21} />

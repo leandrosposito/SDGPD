@@ -5,6 +5,7 @@ import type {
   StockedInventoryItem,
 } from '@/shared/types/inventory.types'
 import { asBranchId } from '@/shared/types/ids.types'
+import { moneyFromNumber, moneyToNumber } from '@/shared/utils/money'
 import type {
   ProductLotDTO,
   ProductDTO,
@@ -24,6 +25,8 @@ import type {
 // service→mapper→service.
 // ============================================================
 
+// BE-3: costo y precio son Money y lleva taxRateBp (alicuota); el formulario
+// (ProductFormValues, en pesos y en %) lo convierte antes de llamar al service.
 // Mismo shape que aceptaba `createProduct`/`updateProduct` antes de
 // esta tanda (`Omit<InventoryItem, 'id'>`) — `ProductFormValues`
 // (ProductFormModal.schema.ts) ya es estructuralmente compatible, sin
@@ -62,8 +65,10 @@ export function productFromDTO(dto: ProductDTO): InventoryItem {
     status: dto.estado,
     supplierId: dto.proveedor_id,
     lots: dto.lotes.map(productLotFromDTO),
-    cost: dto.costo,
-    price: dto.precio,
+    // BE-3: el mock guarda pesos; el dominio, Money (ARS).
+    cost: moneyFromNumber(dto.costo, 'ARS'),
+    price: moneyFromNumber(dto.precio, 'ARS'),
+    taxRateBp: dto.alicuota_iva_bp,
     wholesaleMargin: dto.margen_mayorista,
     distributorMargin: dto.margen_distribuidor,
     retailMargin: dto.margen_minorista,
@@ -84,8 +89,9 @@ export function productToDTO(item: InventoryItem): ProductDTO {
     estado: item.status,
     proveedor_id: item.supplierId,
     lotes: (item.lots ?? []).map(productLotToDTO),
-    costo: item.cost,
-    precio: item.price,
+    costo: moneyToNumber(item.cost),
+    precio: moneyToNumber(item.price),
+    alicuota_iva_bp: item.taxRateBp,
     margen_mayorista: item.wholesaleMargin,
     margen_distribuidor: item.distributorMargin,
     margen_minorista: item.retailMargin,
@@ -131,8 +137,9 @@ export function productFormInputToDTO(input: ProductFormInput): ProductPayloadDT
     unidad_medida: input.unitOfMeasure,
     estado: input.status,
     proveedor_id: input.supplierId,
-    costo: input.cost,
-    precio: input.price,
+    costo: moneyToNumber(input.cost),
+    precio: moneyToNumber(input.price),
+    alicuota_iva_bp: input.taxRateBp,
     margen_mayorista: input.wholesaleMargin,
     margen_distribuidor: input.distributorMargin,
     margen_minorista: input.retailMargin,

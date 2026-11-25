@@ -1,9 +1,9 @@
 import { useState, type FC } from 'react'
 import type { KeyboardEvent } from 'react'
 import { toast } from 'sonner'
-import type { InventoryItem } from '@/shared/types/inventory.types'
+import { applyPriceList, PRICE_LIST_BASE_BP } from '@sdgpd/contracts'
 import { useSessionStore } from '@/shared/state/useSessionStore'
-import { getStockForBranch } from '@/shared/api/products/products.service'
+import { getStockForBranch, searchProducts } from '@/shared/api/products/products.service'
 import { formatCurrency } from '@/shared/utils/format'
 
 // ============================================================
@@ -11,6 +11,13 @@ import { formatCurrency } from '@/shared/utils/format'
 // El stock que se copia al agregar un producto es el de la sucursal
 // activa (E1, tarea de inventario multi-deposito): antes era
 // InventoryItem.stock, un numero global que ya no existe.
+//
+// BE-3 (ADR-016): el producto se busca SERVER-SIDE (searchProducts, solo
+// activos y con tope de resultados) al apretar Enter — ya no recibe el catalogo
+// completo de productos por props. El precio es el precio base del producto con
+// la lista de precios elegida: applyPriceList(@sdgpd/contracts) es la unica cuenta
+// de precios (porcentaje en basis points sobre el precio base), reemplaza al
+// 0.9 / 0.8 escrito a mano.
 // ============================================================
 
 export interface OrderProductItem {
@@ -27,15 +34,15 @@ export interface OrderProductItem {
 interface OrderProductsSectionProps {
   items: OrderProductItem[]
   onItemsChange: (items: OrderProductItem[]) => void
-  priceList: string
-  products: InventoryItem[]
+  // Porcentaje de la lista de precios elegida, en basis points (10000 = 100 %). Sin lista
+  // cargada todavia: precio base.
+  priceListPercentBp: number | undefined
 }
 
 export const OrderProductsSection: FC<OrderProductsSectionProps> = ({
   items,
   onItemsChange,
-  priceList,
-  products,
+  priceListPercentBp,
 }) => {
   const [searchTerm, setSearchTerm] = useState('')
   const activeBranchId = useSessionStore(s => s.activeBranchId)
@@ -45,17 +52,26 @@ export const OrderProductsSection: FC<OrderProductsSectionProps> = ({
     // Intercept Enter key for barcode scanners
     if (e.key === 'Enter') {
       e.preventDefault()
-      const match = products.find(
-        p =>
-          p.sku.toLowerCase() === searchTerm.toLowerCase() ||
-          p.barcode === searchTerm ||
-          p.name.toLowerCase().includes(searchTerm.toLowerCase())
-      )
+      const term = searchTerm.trim()
+      if (!term) return
+      let results
+      try {
+        results = await searchProducts(empresaId ?? '', { q: term, status: 'active', limit: 20 })
+      } catch {
+        toast.error('No se pudo buscar el producto.')
+        return
+      }
+      // Un escaner manda el SKU o el codigo de barras exacto: ese match gana; si no, el primero
+      // por nombre.
+      const match =
+        results.find(p => p.sku.toLowerCase() === term.toLowerCase() || p.barcode === term) ??
+        results[0]
 
       if (match) {
-        // Adjust price mock based on price list
-        const modifier = priceList === 'Mayorista' ? 0.9 : priceList === 'Distribuidor' ? 0.8 : 1
-        const price = match.price * modifier
+        // Precio base con la lista elegida, redondeado a centavo. Los importes del pedido
+        // todavia son number en pesos (BE-5 los pasa a Money): se convierte recien aca.
+        const price =
+          applyPriceList(match.price.centavos, priceListPercentBp ?? PRICE_LIST_BASE_BP) / 100
         const stockRecord = activeBranchId
           ? await getStockForBranch(empresaId ?? '', match.id, activeBranchId)
           : undefined

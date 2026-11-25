@@ -26,6 +26,8 @@ import type {
 } from '@/shared/types/client.types'
 import { AGING_BUCKET_LABEL, AGING_BUCKET_VARIANT, AGING_BUCKET_ORDER } from '../agingLabels'
 import { formatCurrency } from '@/shared/utils/format'
+import { moneyToNumber } from '@/shared/utils/money'
+import { isOverCreditLimit } from '@/shared/utils/creditLimit'
 
 // ============================================================
 // ClientOverdueTable — "Clientes Morosos" (M7, DECISIONES_TECNICAS.md).
@@ -146,7 +148,7 @@ export const ClientOverdueTable: FC<ClientOverdueTableProps> = ({ search }) => {
     },
     { header: 'Dias (mas antiguo)', accessor: row => row.oldestOverdueDays },
     { header: 'Tramo mas antiguo', accessor: row => AGING_BUCKET_LABEL[row.oldestBucket] },
-    { header: 'Limite de Credito', accessor: row => row.creditLimit },
+    { header: 'Limite de Credito', accessor: row => moneyToNumber(row.creditLimit) },
     { header: 'Saldo Actual', accessor: row => row.currentBalance },
   ]
 
@@ -243,7 +245,9 @@ export const ClientOverdueTable: FC<ClientOverdueTableProps> = ({ search }) => {
                   keyExtractor={row => row.clientId}
                   emptyMessage="No hay clientes con deuda vencida para esta busqueda."
                   rowClassName={row =>
-                    row.currentBalance > row.creditLimit ? 'client-tr--danger' : ''
+                    isOverCreditLimit(row.currentBalance, row.creditLimit)
+                      ? 'client-tr--danger'
+                      : ''
                   }
                   columns={[
                     { header: 'Cliente', accessor: 'clientName' },
@@ -291,7 +295,7 @@ export const ClientOverdueTable: FC<ClientOverdueTableProps> = ({ search }) => {
                       header: 'Limite',
                       align: 'center',
                       accessor: row =>
-                        row.currentBalance > row.creditLimit ? (
+                        isOverCreditLimit(row.currentBalance, row.creditLimit) ? (
                           <span className="client-badge client-badge--danger">Excedido</span>
                         ) : null,
                     },

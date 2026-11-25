@@ -41,10 +41,12 @@ export interface ClientAccountDTO {
     referencias_entrega: string
   }
   cuenta: {
+    // Pesos (unidad principal), forma del mock. El dominio lo guarda como Money (BE-3).
     limite_credito: number
     // Tanda 12: lista_precios/condicion_venta agregados — ver el
     // comentario completo en shared/types/client.types.ts.
-    lista_precios: string
+    // BE-3: id de la lista de precios (antes el nombre, 'Mayorista').
+    lista_precios_id: string
     condicion_venta: string
     // Tanda 16 (PENDIENTES.md item 15).
     categoria: string
@@ -78,7 +80,7 @@ export interface ClientFormPayloadDTO {
   zona: string
   vendedor: string
   limite_credito: number
-  lista_precios: string
+  lista_precios_id: string
   condicion_venta: string
   // Tanda 16 (PENDIENTES.md item 15).
   nombre_fantasia: string

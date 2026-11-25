@@ -22,6 +22,9 @@ import {
   type ClientAccountsQueryFilters,
 } from '@/modules/clients/api/clients.service'
 import { formatCurrency } from '@/shared/utils/format'
+import { formatMoney, moneyToNumber } from '@/shared/utils/money'
+import { isOverCreditLimit } from '@/shared/utils/creditLimit'
+import { CLIENT_ACCOUNT_STATUS_LABEL } from '../clientStatusLabels'
 
 // ============================================================
 // ClientAccountsTable — Cuentas Corrientes, paginada server-side
@@ -104,12 +107,15 @@ export const ClientAccountsTable: FC<ClientAccountsTableProps> = ({ search }) =>
     { header: 'CUIT', accessor: c => c.cuit },
     { header: 'Zona', accessor: c => c.zone },
     { header: 'Vendedor', accessor: c => c.sellerName },
-    { header: 'Limite de Credito', accessor: c => c.creditLimit },
+    { header: 'Limite de Credito', accessor: c => moneyToNumber(c.creditLimit) },
     { header: 'Debe', accessor: c => c.totalDebit },
     { header: 'Haber', accessor: c => c.totalCredit },
     { header: 'Saldo', accessor: c => c.currentBalance },
     { header: 'Dias de Mora', accessor: c => c.daysOverdue },
-    { header: 'Estado', accessor: c => (c.currentBalance > 0 ? 'Con Deuda' : 'Al dia') },
+    {
+      header: 'Estado',
+      accessor: c => CLIENT_ACCOUNT_STATUS_LABEL[c.currentBalance > 0 ? 'con-deuda' : 'al-dia'],
+    },
   ]
 
   const toolbar = (
@@ -147,7 +153,9 @@ export const ClientAccountsTable: FC<ClientAccountsTableProps> = ({ search }) =>
                 keyExtractor={client => client.id}
                 emptyMessage="No se encontraron cuentas corrientes."
                 rowClassName={client =>
-                  client.currentBalance > client.creditLimit ? 'client-tr--danger' : ''
+                  isOverCreditLimit(client.currentBalance, client.creditLimit)
+                    ? 'client-tr--danger'
+                    : ''
                 }
                 columns={[
                   {
@@ -189,7 +197,7 @@ export const ClientAccountsTable: FC<ClientAccountsTableProps> = ({ search }) =>
                     header: 'Limite de Credito',
                     align: 'right',
                     accessor: client => (
-                      <span className="text-tertiary">{formatCurrency(client.creditLimit)}</span>
+                      <span className="text-tertiary">{formatMoney(client.creditLimit)}</span>
                     ),
                   },
                   {
@@ -216,7 +224,7 @@ export const ClientAccountsTable: FC<ClientAccountsTableProps> = ({ search }) =>
                     accessor: client => (
                       <>
                         <span className="font-bold">{formatCurrency(client.currentBalance)}</span>
-                        {client.currentBalance > client.creditLimit && (
+                        {isOverCreditLimit(client.currentBalance, client.creditLimit) && (
                           <div className="text-xs text-danger mt-1">Limite Excedido</div>
                         )}
                       </>
@@ -231,7 +239,7 @@ export const ClientAccountsTable: FC<ClientAccountsTableProps> = ({ search }) =>
                         <span
                           className={`client-badge ${hasDebt ? 'client-badge--warning' : 'client-badge--success'}`}
                         >
-                          {hasDebt ? 'Con Deuda' : 'Al dia'}
+                          {CLIENT_ACCOUNT_STATUS_LABEL[hasDebt ? 'con-deuda' : 'al-dia']}
                         </span>
                       )
                     },

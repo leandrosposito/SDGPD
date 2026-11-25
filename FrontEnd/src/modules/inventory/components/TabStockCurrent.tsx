@@ -22,6 +22,7 @@ import type { InventoryItem, StockedInventoryItem } from '@/shared/types/invento
 import type { Branch } from '@/shared/types/session.types'
 import './TabStockCurrent.css'
 import { formatCurrency } from '@/shared/utils/format'
+import { formatMoney, moneyToNumber, multiplyMoney } from '@/shared/utils/money'
 
 // ============================================================
 // TabStockCurrent — Vista principal de stock con KPIs (Tanda 3e de
@@ -68,8 +69,8 @@ const stockExportColumns: ExportColumn<StockedInventoryItem>[] = [
   { header: 'Categoria', accessor: row => row.category },
   { header: 'U.M.', accessor: row => row.unitOfMeasure },
   { header: 'Stock Actual', accessor: row => row.stock },
-  { header: 'Costo', accessor: row => row.cost },
-  { header: 'Valor Stock', accessor: row => row.stock * row.cost },
+  { header: 'Costo', accessor: row => moneyToNumber(row.cost) },
+  { header: 'Valor Stock', accessor: row => moneyToNumber(multiplyMoney(row.cost, row.stock)) },
   { header: 'Estado', accessor: row => (row.status === 'active' ? 'ACTIVO' : 'INACTIVO') },
 ]
 
@@ -236,7 +237,7 @@ export const TabStockCurrent: FC<TabStockCurrentProps> = ({
                     header: 'Costo',
                     align: 'right',
                     accessor: row => (
-                      <span className="text-secondary">{formatCurrency(row.cost)}</span>
+                      <span className="text-secondary">{formatMoney(row.cost)}</span>
                     ),
                   },
                   {
@@ -244,7 +245,7 @@ export const TabStockCurrent: FC<TabStockCurrentProps> = ({
                     align: 'right',
                     accessor: row => (
                       <span className="text-accent font-medium">
-                        {formatCurrency(row.stock * row.cost)}
+                        {formatMoney(multiplyMoney(row.cost, row.stock))}
                       </span>
                     ),
                   },

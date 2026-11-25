@@ -7,7 +7,9 @@ import { useSessionStore } from '@/shared/state/useSessionStore'
 import type { Order, OrderStatus } from '@/shared/types/order.types'
 import type { ClientAccount } from '@/shared/types/client.types'
 import type { Delivery } from '@/shared/types/logistics.types'
-import { fetchClientsCatalog } from '@/modules/clients/api/clients.service'
+import { getClientById } from '@/modules/clients/api/clients.service'
+import { isOverCreditLimit } from '@/shared/utils/creditLimit'
+import { moneyToNumber } from '@/shared/utils/money'
 import { getDeliveriesForOrder } from '@/modules/logistics/services/deliveries.service'
 import {
   DELIVERY_STATUS_LABEL,
@@ -108,19 +110,22 @@ export const OrderDetailPanel: FC<OrderDetailPanelProps> = ({
 }) => {
   const empresaId = useSessionStore(s => s.session?.company.id)
 
-  // Catalogo de clientes (mismo queryName 'clients-catalog' que
-  // CreateOrderModal.tsx — dedupe de cache, no un 4to fetch
-  // independiente) para resolver el ClientAccount REAL detras de
-  // order.clientId y mostrar su estado de cuenta vivo, no solo el
-  // snapshot historico tomado al crear el pedido. Hooks siempre antes
-  // del early-return de mas abajo (regla de hooks de React).
-  const { data: clientsData } = useCachedQuery(
-    'clients-catalog',
-    undefined,
-    signal => fetchClientsCatalog(empresaId ?? '', signal),
-    { enabled: isOpen && Boolean(order) && Boolean(empresaId), staleTime: CACHE_STALE_TIME.CATALOG }
+  // El ClientAccount REAL detras de order.clientId, para mostrar su estado de
+  // cuenta vivo, no solo el snapshot historico tomado al crear el pedido.
+  // BE-3 (ADR-016): un lookup de UN cliente por id (getClientById), no el
+  // catalogo completo de clientes. Hooks siempre antes del early-return de mas
+  // abajo (regla de hooks de React).
+  const { data: clientData } = useCachedQuery(
+    'client-by-id',
+    order?.clientId,
+    signal =>
+      order ? getClientById(empresaId ?? '', order.clientId, signal) : Promise.resolve(null),
+    {
+      enabled: isOpen && Boolean(order) && Boolean(empresaId),
+      staleTime: CACHE_STALE_TIME.OPERATIONAL,
+    }
   )
-  const clients = clientsData ?? EMPTY_CLIENTS
+  const clients = clientData ? [clientData] : EMPTY_CLIENTS
 
   // Entregas del pedido (Tanda 9, hallazgo A15#4): getDeliveriesForOrder
   // vive en logistics.service, llamado directo (regla R2: servicio
@@ -186,7 +191,9 @@ export const OrderDetailPanel: FC<OrderDetailPanelProps> = ({
   // — el panel sigue funcionando con el snapshot como antes, sin esta
   // seccion extra (resolveOrderClient.ts, Tanda 5).
   const realClient = resolveOrderClient(order, clients)
-  const clientOverLimit = realClient ? realClient.currentBalance > realClient.creditLimit : false
+  const clientOverLimit = realClient
+    ? isOverCreditLimit(realClient.currentBalance, realClient.creditLimit)
+    : false
 
   // Tanda 9 (ADR-010 seccion 1): ejes logistico/financiero derivados,
   // nunca leidos de un campo de Order.
@@ -253,7 +260,7 @@ export const OrderDetailPanel: FC<OrderDetailPanelProps> = ({
               <span className="order-detail__meta-label">Cuenta del cliente (estado actual)</span>
               <span className="order-detail__meta-value">
                 Saldo {formatCurrency(realClient.currentBalance)} / Limite{' '}
-                {formatCurrency(realClient.creditLimit)}
+                {formatCurrency(moneyToNumber(realClient.creditLimit))}
                 {clientOverLimit && (
                   <>
                     {' '}
