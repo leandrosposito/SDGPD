@@ -78,6 +78,111 @@
       "when": 1795597425317,
       "tag": "0010_rls_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795629242818,
+      "tag": "0011_stock",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795629260063,
+      "tag": "0012_rls_stock",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795630239843,
+      "tag": "0013_fk_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795630242683,
+      "tag": "0014_rls_initplan",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1795630539274,
+      "tag": "0015_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795630541492,
+      "tag": "0016_rls_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795632786353,
+      "tag": "0017_deliveries",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795632788834,
+      "tag": "0018_rls_deliveries",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795632843341,
+      "tag": "0019_order_lines_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795649058974,
+      "tag": "0020_trips",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795649062724,
+      "tag": "0021_rls_trips",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796830000000,
+      "tag": "0022_innov_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796830001000,
+      "tag": "0023_rls_innov",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796840000000,
+      "tag": "0024_innov_conversions",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796840001000,
+      "tag": "0025_rls_innov_conversions",
+      "breakpoints": true
     }
   ]
 }

@@ -22,8 +22,16 @@ export interface ProductLot {
 export interface ProductStock {
   productId: InventoryItem['id']
   branchId: Branch['id']
+  // Con 'stock' por http (BE-4) `stock` es el DISPONIBLE (fisico - reservado, A2 de
+  // PLAN_CONEXION_BE-4.md); en mock no hay reservas y es el fisico de siempre.
   stock: number
   minStock: number
+  // Solo con 'stock' por http: el detalle del saldo y lo que hace falta para fijar el minimo y
+  // saber si ya hay una solicitud de reposicion abierta.
+  physical?: number
+  reserved?: number
+  balanceVersion?: number | null
+  openReplenishmentRequestId?: string | null
 }
 
 // Vista compuesta para pantallas que muestran un producto junto con su
@@ -135,9 +143,13 @@ export interface InventoryData {
   history: ProductHistoryEvent[]
 }
 
-// Estado de una solicitud de reposicion sobre un producto bajo stock
-// minimo. Nombre generico (no "InventoryReplenishmentStatus"): hoy vive
-// en este archivo por ser el unico dominio que lo usa, pero el concepto
-// no es exclusivo de inventory — pensado para el futuro vinculo con
-// suppliers (ver DECISIONES_TECNICAS.md).
-export type ReplenishmentStatus = 'not_requested' | 'requested'
+// Solicitud de reposicion de un producto en una sucursal (BE-4). Una sola abierta
+// (`requested`) por producto y sucursal. Reemplaza al estado en memoria del navegador
+// (useReplenishmentStore, hallazgo A19).
+export interface ReplenishmentRequest {
+  id: string
+  branchId: Branch['id']
+  productId: InventoryItem['id']
+  status: 'requested' | 'cancelled' | 'fulfilled'
+  version: number
+}

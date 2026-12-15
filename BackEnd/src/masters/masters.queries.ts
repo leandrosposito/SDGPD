@@ -22,10 +22,11 @@ export function cuitDigits(cuit: string): string {
  */
 export function containsAny(text: string, columns: AnyPgColumn[]): SQL {
   const pattern = `%${text.replace(/[\\%_]/g, '\\$&')}%`
-  return sql.join(
+  // Entre paréntesis: sin ellos, and(containsAny(...), otroFiltro) ata el filtro solo a la última columna (AND pesa más que OR).
+  return sql`(${sql.join(
     columns.map(column => sql`${column} ilike ${pattern} escape '\\'`),
     sql` or `,
-  )
+  )})`
 }
 
 export function toSupplier(row: InferSelectModel<typeof suppliers>): Supplier {

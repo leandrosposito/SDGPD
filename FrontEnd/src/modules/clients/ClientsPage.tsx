@@ -28,7 +28,9 @@ import { ClientFilters } from './components/ClientFilters'
 import { ClientDirectoryTable } from './components/ClientDirectoryTable'
 import { ClientAccountsTable } from './components/ClientAccountsTable'
 import { ClientOverdueTable } from './components/ClientOverdueTable'
+import { ClientDetailPanel } from './components/ClientDetailPanel'
 import { CreateClientModal } from './components/create-client/CreateClientModal'
+import { ENABLED_MODULES } from '@/shared/config/modulesConfig'
 import './ClientsPage.css'
 
 // ============================================================
@@ -80,6 +82,9 @@ export const ClientsPage: FC = () => {
   const empresaId = useSessionStore(s => s.session?.company.id)
   const queryClient = useQueryClient()
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [editingClient, setEditingClient] = useState<ClientAccount | null>(null)
+  const [selectedClient, setSelectedClient] = useState<ClientAccount | null>(null)
+  const [isDetailOpen, setIsDetailOpen] = useState(false)
 
   // Tanda 4 (corrida completa, A13): tab activa, busqueda/zona/vendedor/
   // estado (compartidos por las 3 tabs, ver comentario de cabecera) y la
@@ -194,6 +199,9 @@ export const ClientsPage: FC = () => {
           clients.find(c => c.id === clientId)?.version
         )
       : await createClient(empresaId, input)
+    if (selectedClient?.id === saved.id) {
+      setSelectedClient(saved)
+    }
     refetch()
     for (const queryName of ['clients-search', 'client-by-id']) {
       void queryClient.invalidateQueries({ queryKey: cachedQueryKey({ queryName, empresaId }) })
@@ -207,11 +215,16 @@ export const ClientsPage: FC = () => {
         <div>
           <h2 className="page-header__title">Clientes</h2>
           <p className="page-header__subtitle">
-            Directorio comercial y gestion de cuentas corrientes
+            {ENABLED_MODULES.orders
+              ? 'Directorio comercial y gestion de cuentas corrientes'
+              : 'Fichas de clientes, proyectos vinculados, contratos y cobros'}
           </p>
         </div>
         <ClientActionBar
-          onNewClient={() => setIsCreateModalOpen(true)}
+          onNewClient={() => {
+            setEditingClient(null)
+            setIsCreateModalOpen(true)
+          }}
           exportColumns={directoryExportColumns}
           exportRows={() => exportClients(directoryFilters)}
         />
@@ -228,29 +241,31 @@ export const ClientsPage: FC = () => {
         onStatusChange={setStatus}
       />
 
-      <div className="client-tabs">
-        <button
-          className={`client-tab ${activeTab === 'directory' ? 'active' : ''}`}
-          onClick={() => setActiveTab('directory')}
-        >
-          Directorio de Contacto
-        </button>
-        <button
-          className={`client-tab ${activeTab === 'accounts' ? 'active' : ''}`}
-          onClick={() => setActiveTab('accounts')}
-        >
-          Cuentas Corrientes
-        </button>
-        <button
-          className={`client-tab ${activeTab === 'overdue' ? 'active' : ''}`}
-          onClick={() => setActiveTab('overdue')}
-        >
-          Clientes Morosos
-        </button>
-      </div>
+      {ENABLED_MODULES.orders && (
+        <div className="client-tabs">
+          <button
+            className={`client-tab ${activeTab === 'directory' ? 'active' : ''}`}
+            onClick={() => setActiveTab('directory')}
+          >
+            Directorio de Contacto
+          </button>
+          <button
+            className={`client-tab ${activeTab === 'accounts' ? 'active' : ''}`}
+            onClick={() => setActiveTab('accounts')}
+          >
+            Cuentas Corrientes
+          </button>
+          <button
+            className={`client-tab ${activeTab === 'overdue' ? 'active' : ''}`}
+            onClick={() => setActiveTab('overdue')}
+          >
+            Clientes Morosos
+          </button>
+        </div>
+      )}
 
       <div className="clients-page__content mt-4">
-        {activeTab === 'directory' &&
+        {(activeTab === 'directory' || !ENABLED_MODULES.orders) &&
           (!empresaId || isLoading ? (
             <LoadingState message="Cargando directorio de clientes..." />
           ) : error ? (
@@ -261,7 +276,17 @@ export const ClientsPage: FC = () => {
               fallbackMessage="Intenta de nuevo o volve al inicio."
             >
               <FetchingOverlay isFetching={isFetching}>
-                <ClientDirectoryTable clients={clients} />
+                <ClientDirectoryTable
+                  clients={clients}
+                  onViewClient={client => {
+                    setSelectedClient(client)
+                    setIsDetailOpen(true)
+                  }}
+                  onEditClient={client => {
+                    setEditingClient(client)
+                    setIsCreateModalOpen(true)
+                  }}
+                />
               </FetchingOverlay>
               <Pagination
                 currentPage={page}
@@ -273,15 +298,33 @@ export const ClientsPage: FC = () => {
               />
             </ErrorBoundary>
           ))}
-        {activeTab === 'accounts' && <ClientAccountsTable search={debouncedSearchQuery} />}
-        {activeTab === 'overdue' && <ClientOverdueTable search={debouncedSearchQuery} />}
+        {ENABLED_MODULES.orders && activeTab === 'accounts' && (
+          <ClientAccountsTable search={debouncedSearchQuery} />
+        )}
+        {ENABLED_MODULES.orders && activeTab === 'overdue' && (
+          <ClientOverdueTable search={debouncedSearchQuery} />
+        )}
       </div>
 
       <CreateClientModal
         isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        client={null}
+        onClose={() => {
+          setIsCreateModalOpen(false)
+          setEditingClient(null)
+        }}
+        client={editingClient}
         onSave={handleSaveClient}
+      />
+
+      <ClientDetailPanel
+        client={selectedClient}
+        isOpen={isDetailOpen}
+        onClose={() => setIsDetailOpen(false)}
+        onEdit={client => {
+          setIsDetailOpen(false)
+          setEditingClient(client)
+          setIsCreateModalOpen(true)
+        }}
       />
     </div>
   )

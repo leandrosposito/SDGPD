@@ -27,10 +27,11 @@ export const ClientSettingsTab: FC<ClientSettingsTabProps> = ({
             value={categoria}
             onChange={e => setCategoria(e.target.value)}
           >
-            <option value="Kiosco">Kiosco</option>
-            <option value="Almacen">Almacen</option>
-            <option value="Supermercado">Supermercado</option>
-            <option value="Mayorista">Mayorista</option>
+            <option value="Empresa / PyME">Empresa / PyME</option>
+            <option value="Startup">Startup</option>
+            <option value="Comercio">Comercio</option>
+            <option value="Institucion / ONG">Institucion / ONG</option>
+            <option value="Particular">Particular</option>
           </select>
         </div>
 

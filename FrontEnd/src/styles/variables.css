@@ -5,53 +5,59 @@
 
 :root {
   /* ----------------------------------------------------------
-     COLOR PALETTE — Purple / Violet theme
+     COLOR PALETTE — INNOV Company (Black + White + Yellow/Red)
      ---------------------------------------------------------- */
 
   /* Base backgrounds */
-  --color-bg-base: #0c0a14;
-  --color-bg-elevated: #13101f;
-  --color-bg-surface: #1a1630;
-  --color-bg-subtle: #221d3a;
-  --color-bg-hover: #2a2447;
+  --color-bg-base: #000000;
+  --color-bg-elevated: #0a0a0c;
+  --color-bg-surface: #121216;
+  --color-bg-subtle: #1a1a20;
+  --color-bg-hover: #23232b;
 
   /* Border */
-  --color-border: #2e2850;
-  --color-border-strong: #3d3666;
+  --color-border: #26262e;
+  --color-border-strong: #3a3a46;
 
-  /* Purple accent */
-  --color-accent: #7c3aed;
-  --color-accent-hover: #6d28d9;
-  --color-accent-light: #8b5cf6;
-  --color-accent-muted: rgba(124, 58, 237, 0.15);
-  --color-accent-glow: rgba(124, 58, 237, 0.25);
+  /* INNOV Orange-Red / Amber accent (logo gradient) */
+  --color-accent: #f97316;
+  --color-accent-hover: #ea580c;
+  --color-accent-light: #fb923c;
+  --color-accent-muted: rgba(249, 115, 22, 0.14);
+  --color-accent-glow: rgba(249, 115, 22, 0.28);
 
-  /* Lavender secondary */
-  --color-secondary: #a78bfa;
-  --color-secondary-muted: rgba(167, 139, 250, 0.12);
+  /* Gold / Yellow & Red logo stops */
+  --color-brand-yellow: #eab308;
+  --color-brand-orange: #f97316;
+  --color-brand-red: #ef4444;
+  --gradient-brand: linear-gradient(90deg, #eab308 0%, #f97316 52%, #ef4444 100%);
+
+  /* Secondary warm gold */
+  --color-secondary: #eab308;
+  --color-secondary-muted: rgba(234, 179, 8, 0.14);
 
   /* Text */
-  --color-text-primary: #f0ecff;
-  --color-text-secondary: #9b8ec4;
-  --color-text-tertiary: #6b5f8a;
-  --color-text-inverse: #0c0a14;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #b4b4c0;
+  --color-text-tertiary: #787887;
+  --color-text-inverse: #000000;
 
   /* Semantic */
   --color-success: #10b981;
   --color-success-muted: rgba(16, 185, 129, 0.12);
-  --color-warning: #f59e0b;
-  --color-warning-muted: rgba(245, 158, 11, 0.12);
+  --color-warning: #eab308;
+  --color-warning-muted: rgba(234, 179, 8, 0.14);
   --color-danger: #ef4444;
-  --color-danger-muted: rgba(239, 68, 68, 0.12);
+  --color-danger-muted: rgba(239, 68, 68, 0.14);
   --color-info: #38bdf8;
   --color-info-muted: rgba(56, 189, 248, 0.12);
 
   /* Chart colors */
-  --color-chart-1: #8b5cf6;
-  --color-chart-2: #a78bfa;
-  --color-chart-3: #c4b5fd;
+  --color-chart-1: #f97316;
+  --color-chart-2: #eab308;
+  --color-chart-3: #ef4444;
   --color-chart-4: #10b981;
-  --color-chart-5: #f59e0b;
+  --color-chart-5: #fb923c;
 
   /* ----------------------------------------------------------
      SPACING SCALE (rem-based)
@@ -140,33 +146,63 @@
   --z-overlay: 300;
   --z-modal: 400;
   --z-toast: 500;
+
+  /* ----------------------------------------------------------
+     ALIAS DE NOMBRES LEGADOS (2026-11-25)
+     Varios CSS de modulos usan nombres de token que nunca se definieron (--border-color,
+     --text-secondary, --accent, --bg-subtle...). Sin definicion el navegador usa el fallback
+     claro que traen (#f4f4f5, #fffbeb, #ddd...) y el texto del tema oscuro queda ilegible sobre
+     fondo claro (por ejemplo la lista de evidencia adjunta en "Registrar entrega"). Se resuelven
+     contra los tokens reales, asi siguen al tema. El codigo nuevo usa los nombres --color-*.
+     ---------------------------------------------------------- */
+  --border-color: var(--color-border);
+  --color-accent-primary: var(--color-accent);
+  --color-primary: var(--color-accent);
+  --accent: var(--color-accent);
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --text-tertiary: var(--color-text-tertiary);
+  --bg-primary: var(--color-bg-elevated);
+  --bg-subtle: var(--color-bg-subtle);
+  --surface-hover: var(--color-bg-hover);
+  --warning: var(--color-warning);
+  --warning-bg: var(--color-warning-muted);
+  --text-sm: var(--font-size-sm);
+  --font-size-base: inherit;
+  --font-mono: var(--font-family-mono);
+  --shadow-xl: 0 1rem 2.5rem rgba(0, 0, 0, 0.55);
 }
 
 /* ============================================================
-   LIGHT THEME OVERRIDES
+   LIGHT THEME OVERRIDES — INNOV Company Light
    ============================================================ */
 [data-theme='light'] {
-  --color-bg-base: #f8fafc;
+  --color-bg-base: #f8f8fa;
   --color-bg-elevated: #ffffff;
   --color-bg-surface: #ffffff;
-  --color-bg-subtle: #f1f5f9;
-  --color-bg-hover: #e2e8f0;
+  --color-bg-subtle: #f1f1f4;
+  --color-bg-hover: #e4e4ea;
 
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
+  --color-border: #e4e4e7;
+  --color-border-strong: #d4d4d8;
 
-  --color-accent: #6d28d9;
-  --color-accent-hover: #5b21b6;
-  --color-accent-light: #8b5cf6;
-  --color-accent-muted: rgba(109, 40, 217, 0.1);
-  --color-accent-glow: rgba(109, 40, 217, 0.15);
+  --color-accent: #ea580c;
+  --color-accent-hover: #c2410c;
+  --color-accent-light: #f97316;
+  --color-accent-muted: rgba(234, 88, 12, 0.1);
+  --color-accent-glow: rgba(234, 88, 12, 0.18);
 
-  --color-secondary: #8b5cf6;
-  --color-secondary-muted: rgba(139, 92, 246, 0.1);
+  --color-brand-yellow: #ca8a04;
+  --color-brand-orange: #ea580c;
+  --color-brand-red: #dc2626;
+  --gradient-brand: linear-gradient(90deg, #ca8a04 0%, #ea580c 52%, #dc2626 100%);
 
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #475569;
-  --color-text-tertiary: #64748b;
+  --color-secondary: #d97706;
+  --color-secondary-muted: rgba(217, 119, 6, 0.1);
+
+  --color-text-primary: #09090b;
+  --color-text-secondary: #52525b;
+  --color-text-tertiary: #71717a;
   --color-text-inverse: #ffffff;
 
   --color-success: #059669;

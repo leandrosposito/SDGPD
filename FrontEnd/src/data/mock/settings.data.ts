@@ -50,8 +50,8 @@ const CREATED = '2026-09-01T12:00:00.000Z'
 export const SETTINGS_MOCK_USERS: User[] = [
   {
     id: 'usr-1',
-    fullName: 'Administrador General',
-    email: 'admin@distribuidora.com',
+    fullName: 'Administradora Demo',
+    email: 'admin@example.com',
     roleId: 'role-admin',
     active: true,
     branchIds: [CENTRO, NORTE, SUR],
@@ -61,7 +61,7 @@ export const SETTINGS_MOCK_USERS: User[] = [
   {
     id: 'usr-2',
     fullName: 'Vendedor Centro',
-    email: 'ventas1@distribuidora.com',
+    email: 'ventas1@example.com',
     roleId: 'role-vendedor',
     active: true,
     branchIds: [CENTRO],
@@ -71,7 +71,7 @@ export const SETTINGS_MOCK_USERS: User[] = [
   {
     id: 'usr-3',
     fullName: 'Vendedor Norte',
-    email: 'ventas2@distribuidora.com',
+    email: 'ventas2@example.com',
     roleId: 'role-vendedor',
     active: false,
     branchIds: [NORTE],
@@ -81,7 +81,7 @@ export const SETTINGS_MOCK_USERS: User[] = [
   {
     id: 'usr-4',
     fullName: 'Chofer Principal',
-    email: 'logistica@distribuidora.com',
+    email: 'logistica@example.com',
     roleId: 'role-chofer',
     active: true,
     branchIds: [CENTRO, SUR],
@@ -91,7 +91,7 @@ export const SETTINGS_MOCK_USERS: User[] = [
   {
     id: 'usr-5',
     fullName: 'Encargado Deposito',
-    email: 'deposito@distribuidora.com',
+    email: 'deposito@example.com',
     roleId: 'role-deposito',
     active: true,
     branchIds: [SUR],

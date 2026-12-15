@@ -3,8 +3,10 @@ import type { Branch } from '@/shared/types/session.types'
 import type { PageQuery, PageResult, ExportResult } from '@/shared/types/pagination.types'
 import { MAX_EXPORT_ROWS } from '@/shared/types/pagination.types'
 import { INVENTORY_MOCK_DATA } from '@/data/mock/inventory.data'
-import { httpClient } from '@/shared/api/httpClient'
-import { fetchProducts } from '@/shared/api/products/products.service'
+import { httpClient, isHttpService } from '@/shared/api/httpClient'
+import { purchaseSuggestionPageSchema, MAX_PAGE_SIZE } from '@sdgpd/contracts'
+import { purchaseSuggestionFromWire } from '@/shared/api/stock/stock.wire'
+import { getProductStatusByIds } from '@/shared/api/products/products.service'
 import type { PurchaseSuggestionDTO, PurchaseSuggestionsPageDTO } from './dto'
 import { purchaseSuggestionFromDTO, purchaseSuggestionToDTO } from './mapper'
 import {
@@ -20,9 +22,14 @@ import {
 // excluyan sugerencias de productos dados de baja sin que filterSort.ts
 // (logica PURA, sin import de httpClient) tenga que conocer
 // products.service.ts.
-async function getActiveProductIds(empresaId: string): Promise<Set<string>> {
-  const products = await fetchProducts(empresaId)
-  return new Set(products.filter(p => p.status === 'active').map(p => p.id))
+//
+// ADR-016: ya no baja el catalogo entero. Pregunta el estado SOLO de los productos que tienen
+// una sugerencia en la sucursal pedida (getProductStatusByIds, sin httpClient anidado en mock).
+// Un id que el catalogo no conoce queda fuera del Set, igual que antes.
+async function getActiveProductIds(empresaId: string, branchId: string): Promise<Set<string>> {
+  const ids = suggestionsDTOStore.filter(s => s.sucursal_id === branchId).map(s => s.producto_id)
+  const statusById = await getProductStatusByIds(empresaId, ids)
+  return new Set([...statusById].filter(([, status]) => status === 'active').map(([id]) => id))
 }
 
 // ============================================================
@@ -49,11 +56,61 @@ export interface PurchaseSuggestionsQueryFilters {
   branchId: Branch['id']
 }
 
+// BE-4 (C4): GET /stock/purchase-suggestions. El servidor calcula la cantidad sugerida y el costo
+// estimado (PURCHASE_TARGET_FACTOR) y ordena por nombre, SKU, cantidad o costo estimado.
+function wireSortField(field: PurchaseSuggestionsSortField | undefined) {
+  if (field === 'productName') return field
+  if (field === 'suggestedQuantity' || field === 'estimatedCost') return field
+  return undefined
+}
+
+async function fetchSuggestionsWirePage(
+  branchId: string,
+  page: number,
+  pageSize: number,
+  sort: { field: PurchaseSuggestionsSortField; direction: 'asc' | 'desc' } | undefined,
+  signal?: AbortSignal
+) {
+  const sortField = wireSortField(sort?.field)
+  const raw = await httpClient.request<unknown>({
+    method: 'GET',
+    path: 'stock/purchase-suggestions',
+    service: 'stock',
+    params: {
+      branchId,
+      page,
+      pageSize,
+      sortField,
+      sortDirection: sortField ? sort?.direction : undefined,
+    },
+    signal,
+    mock: () => {
+      throw new Error('stock: el mock no aplica con el service por http.')
+    },
+  })
+  return purchaseSuggestionPageSchema.parse(raw)
+}
+
 // fetchPage de usePagedQuery — firma exacta (query, signal?).
 export async function getPurchaseSuggestionsPage(
   query: PageQuery<PurchaseSuggestionsQueryFilters, PurchaseSuggestionsSortField>,
   signal?: AbortSignal
 ): Promise<PageResult<PurchaseSuggestion>> {
+  if (isHttpService('stock')) {
+    const result = await fetchSuggestionsWirePage(
+      query.filters.branchId,
+      query.page,
+      query.pageSize,
+      query.sort,
+      signal
+    )
+    return {
+      items: result.items.map(purchaseSuggestionFromWire),
+      total: result.total,
+      page: result.page,
+      pageSize: result.pageSize,
+    }
+  }
   const pageDTO = await httpClient.request<PurchaseSuggestionsPageDTO>({
     method: 'GET',
     path: '/inventory/purchase-suggestions',
@@ -67,7 +124,10 @@ export async function getPurchaseSuggestionsPage(
     },
     signal,
     mock: async () => {
-      const activeProductIds = await getActiveProductIds(query.filters.empresaId)
+      const activeProductIds = await getActiveProductIds(
+        query.filters.empresaId,
+        query.filters.branchId
+      )
       const sorted = filterAndSortPurchaseSuggestions(
         suggestionsDTOStore,
         query.filters,
@@ -99,13 +159,24 @@ export async function exportPurchaseSuggestions(
   filters: PurchaseSuggestionsQueryFilters,
   sort?: { field: PurchaseSuggestionsSortField; direction: 'asc' | 'desc' }
 ): Promise<ExportResult<PurchaseSuggestion>> {
+  if (isHttpService('stock')) {
+    // C3: el export por job es BE-10; mientras, se arma en el cliente recorriendo las paginas.
+    const items: PurchaseSuggestion[] = []
+    for (let page = 1; items.length < MAX_EXPORT_ROWS; page++) {
+      const result = await fetchSuggestionsWirePage(filters.branchId, page, MAX_PAGE_SIZE, sort)
+      items.push(...result.items.map(purchaseSuggestionFromWire))
+      if (items.length >= result.total || result.items.length === 0)
+        return { items, truncated: false }
+    }
+    return { items: items.slice(0, MAX_EXPORT_ROWS), truncated: true }
+  }
   return httpClient
     .request<ExportResult<PurchaseSuggestionDTO>>({
       method: 'GET',
       path: '/inventory/purchase-suggestions/export',
       params: { empresaId: filters.empresaId, branchId: filters.branchId },
       mock: async () => {
-        const activeProductIds = await getActiveProductIds(filters.empresaId)
+        const activeProductIds = await getActiveProductIds(filters.empresaId, filters.branchId)
         const sorted = filterAndSortPurchaseSuggestions(
           suggestionsDTOStore,
           filters,

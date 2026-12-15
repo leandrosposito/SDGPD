@@ -134,7 +134,9 @@ módulo — siguen "No ejecutado". Hasta que se confirmen, este ítem se conside
 **resuelto por código, no verificado en los hechos** — se deja este matiz explícito
 en vez de marcarlo simplemente "cerrado".
 
-### 9. `ProductLot` embebido en el catálogo (empresa), no por sucursal — Severidad: Baja (deuda de modelado)
+### 9. `ProductLot` embebido en el catálogo (empresa), no por sucursal — CERRADO PARA HTTP (BE-4, 2026-11-25; el mock sigue igual) — Severidad: Baja (deuda de modelado)
+
+**Actualización BE-4:** con `stock` por http los lotes salen de `GET /stock/lots` por sucursal (`ProductLotsPanel` pide `getProductLots(branchId)`). En mock siguen embebidos en el producto, iguales en todas las sucursales. Texto original:
 
 Detectado en `RELEVAMIENTO_INVENTORY.md` (sección B4/C) al migrar `inventory` a la
 capa `api/` (Tanda 3e): `InventoryItem.lots?: ProductLot[]` vive en el catálogo
@@ -302,9 +304,11 @@ Verificado el 2026-10-07 (`grep -rn "deliveryAddressSameAsFiscal\|deliveryAddres
 
 Verificado el 2026-10-07: `CreateOrderModal.tsx` tiene `useState` para `address`, `locality`, `contact` y `phone` y se los pasa a `OrderDeliverySection`, pero `OrderFormInput` no tiene esos campos y `handleConfirm` no los incluye. Son campos fantasma, la misma clase de hueco que el ítem 15 cerró en clientes. Está atado al ítem 16 (cuál es la dirección de entrega de un pedido) y conviene resolverlos juntos. Preexistente, no lo introdujo ninguna tanda reciente.
 
-### 18. `fetchProducts` (catálogo completo, sin límite) llamado desde adentro de 4 operaciones del servidor — Severidad: Media (a escala). Hoy no tiene impacto
+### 18. `fetchProducts` (catálogo completo, sin límite) llamado desde adentro de 4 operaciones del servidor — CERRADO (2026-11-25, ADR-016 punto 3) — Severidad original: Media (a escala)
 
-Introducido en la Tanda 14. `getPurchaseSuggestionsPage`, `exportPurchaseSuggestions`, `createOrder` y `purchaseOrders.service.ts#hasInactiveProduct` (que usan `createPurchaseOrder`/`generatePurchaseOrderFromSuggestion`) llaman a `fetchProducts`, que trae el catálogo entero por `httpClient`, para saber qué productos están activos. Contradice las reglas 3.1 y 3.11. **Decisión y forma del contrato objetivo: `docs/adr/ADR-016-filtro-estado-server-side.md`.** No se reescribió el mock (no fue pedido y con 19 productos no cambia nada observable). La condición es que el código nuevo no repita el patrón y que, cuando se toque cualquiera de esas funciones por otro motivo, se reemplace por un lookup acotado (`getProductStatusByIds`). ADR-016 también actualiza la postura del ítem 7 sobre los dropdowns con catálogo completo: aceptable en el mock, no con backend real.
+**Cierre:** las 4 operaciones usan ahora `getProductStatusByIds`/`getProductStatusBySkus` (`shared/api/products/products.service.ts`): en mock leen `productsDTOStore` sin `httpClient` anidado; por http, un request por id (`GET products/{id}`) o por sku (`searchProducts` + coincidencia exacta), con tope de 200 claves. `createOrder` consulta solo los skus del pedido; `getPurchaseSuggestionsPage`/`exportPurchaseSuggestions` solo los productos con sugerencia en la sucursal pedida; `hasInactiveProduct` (OC) solo los ids de la OC. `fetchProducts` sigue existiendo para los combos de `ComprasPage` e `InventoryPage` (ítem 7, aceptable solo en mock). Sin verificar en navegador.
+
+Texto original: introducido en la Tanda 14. `getPurchaseSuggestionsPage`, `exportPurchaseSuggestions`, `createOrder` y `purchaseOrders.service.ts#hasInactiveProduct` (que usan `createPurchaseOrder`/`generatePurchaseOrderFromSuggestion`) llaman a `fetchProducts`, que trae el catálogo entero por `httpClient`, para saber qué productos están activos. Contradice las reglas 3.1 y 3.11. **Decisión y forma del contrato objetivo: `docs/adr/ADR-016-filtro-estado-server-side.md`.** No se reescribió el mock (no fue pedido y con 19 productos no cambia nada observable). La condición es que el código nuevo no repita el patrón y que, cuando se toque cualquiera de esas funciones por otro motivo, se reemplace por un lookup acotado (`getProductStatusByIds`). ADR-016 también actualiza la postura del ítem 7 sobre los dropdowns con catálogo completo: aceptable en el mock, no con backend real.
 
 
 **Actualización BE-3 (2026-11-25):** los selectores de cliente y de producto del alta de pedido y del alta de OC ya usan la búsqueda acotada (`searchClients`/`searchProducts`, ADR-016 punto 2). Siguen llamando a `fetchProducts` `createOrder`, `createPurchaseOrder`, `generatePurchaseOrderFromSuggestion` y Reposición; el lookup `getProductStatusByIds` sigue sin existir.
@@ -343,8 +347,7 @@ Registrado el 2026-10-09 (Tanda 23; punto ciego G1 de la Tanda 22). Estos 4 serv
 
 - `modules/logistics/services/trips.service.ts`: 134, 176, 226, 322, 430, 470, 529, 639, 754, 778.
 - `modules/logistics/services/deliveries.service.ts`: 228, 296, 356, 425, 537, 702, 769, 788.
-- `shared/api/vehicles/vehicles.service.ts`: 57, 121, 151, 178, 200.
-- `shared/api/drivers/drivers.service.ts`: 48, 101, 121, 140, 161.
+- ~~`shared/api/vehicles/vehicles.service.ts`~~ y ~~`shared/api/drivers/drivers.service.ts`~~: **cerrados por BE-2** (reverificado 2026-11-25: por http pasan por `vehicleSchema`/`driverSchema` y sus páginas de `@sdgpd/contracts`; 3 `.parse(` cada uno). Quedan viajes, entregas y POD: sin contrato en `packages/contracts` (no hay `trips.ts`, `deliveries.ts` ni `pod.ts`), así que no se puede avanzar sin un cambio de contrato (BE-6/BE-7).
 - Mismo caso, fuera de la lista pedida: `modules/logistics/services/pod.service.ts:63` (`Pod | null`).
 - **Disparador:** la conexión de cada módulo al backend, con un DTO y un mapper que construya los ids con `as<Tipo>Id` (ADR-006, ADR-BE-004).
 - **Decisión:** no se hace antes.
@@ -361,13 +364,37 @@ Registrado el 2026-10-09 (Tanda 23, 23.2 no hecho). Centinela vacío casteado a 
 
 Registrado el 2026-10-09 (Tanda 25). El rango de un preset fijo se calcula al renderizar y queda memoizado: una pantalla abierta de un día para otro (p. ej. Logística con 'Hoy') sigue filtrando por la fecha del día anterior hasta recargar o tocar un filtro. Preexistente a la Tanda 24. Sin disparador definido; decisión pendiente.
 
-### 25. `fetchClientsCatalog` sin consumidor de producción — Severidad: Baja (Gate 5)
+### 25. `fetchClientsCatalog` sin consumidor de producción — CERRADO (2026-11-25, borrada) — Severidad: Baja (Gate 5)
 
-Registrado el 2026-11-25 (BE-3). El selector de cliente del alta de pedido pasó a `searchClients` y el detalle del pedido a `getClientById` (ADR-016), así que `modules/clients/api/clients.directory.ts#fetchClientsCatalog` quedó sin ningún call-site que llegue a la UI. Solo lo ejercita `scripts/verificacion/v17-clientes-inactivos.mjs` (D2: que el catálogo siga devolviendo al cliente dado de baja). **Disparador para borrarla:** cuando se reescriba ese chequeo de v17 contra `getClientById`/`searchClients`. Se dejó para no tocar un chequeo de ADR-015 en una tanda de otro alcance.
+**Cierre:** `fetchClientsCatalog` se borró (`clients.directory.ts` y el re-export de `clients.service.ts`). El chequeo D2 de `v17-clientes-inactivos.mjs` se reescribió contra `getClientById` y `searchClients` (con y sin `isActive: true`): el invariante de ADR-015 punto 1 (el inactivo sigue resolviendo por id y el selector del alta lo excluye) se comprueba igual, con tres checks en vez de uno. Cambio justificado por regla 2.5: el check dependía de una función que ya no existe, no se aflojó nada.
+
+Texto original: registrado el 2026-11-25 (BE-3). El selector de cliente del alta de pedido pasó a `searchClients` y el detalle del pedido a `getClientById` (ADR-016), así que `modules/clients/api/clients.directory.ts#fetchClientsCatalog` quedó sin ningún call-site que llegue a la UI. Solo lo ejercita `scripts/verificacion/v17-clientes-inactivos.mjs` (D2: que el catálogo siga devolviendo al cliente dado de baja). **Disparador para borrarla:** cuando se reescriba ese chequeo de v17 contra `getClientById`/`searchClients`. Se dejó para no tocar un chequeo de ADR-015 en una tanda de otro alcance.
 
 ### 26. Con `products`/`clients` por http, partes de la pantalla siguen mock o en cero — Severidad: Media (mientras no lleguen BE-4 y BE-9)
 
-Registrado el 2026-11-25 (BE-3). Es la consecuencia buscada de conectar solo el maestro, pero hay que tenerla presente al probar con el backend: (1) Stock Actual muestra el catálogo real con stock 0 y Bajo Stock Mínimo queda vacío (BE-4); Reposición y los lotes siguen en mock con ids de mock; (2) Cuentas Corrientes y Morosos leen el store mock de clientes, así que un cliente creado por http no aparece ahí (BE-9); (3) el Directorio no aplica el filtro por vendedor por http (no está en la lista blanca del contrato) y `con-deuda` no encuentra a nadie; (4) pedidos, OC y entregas siguen en mock y referencian SKUs/ids de mock, así que `createOrder` (que valida SKU contra `fetchProducts`) puede rechazar un SKU que solo existe en el seed; (5) `fetchProducts`/`fetchClientsCatalog` por http recorren todas las páginas (hasta 10.000): transicional, ADR-016. **Disparador:** BE-4 (stock y lotes), BE-5 (pedidos) y BE-9 (cuenta corriente).
+Registrado el 2026-11-25 (BE-3). Es la consecuencia buscada de conectar solo el maestro, pero hay que tenerla presente al probar con el backend: (1) Stock Actual muestra el catálogo real con stock 0 y Bajo Stock Mínimo queda vacío (BE-4); Reposición y los lotes siguen en mock con ids de mock; (2) Cuentas Corrientes y Morosos leen el store mock de clientes, así que un cliente creado por http no aparece ahí (BE-9); (3) el Directorio no aplica el filtro por vendedor por http (no está en la lista blanca del contrato) y `con-deuda` no encuentra a nadie; (4) pedidos, OC y entregas siguen en mock y referencian SKUs/ids de mock, así que `createOrder` (que valida SKU contra `getProductStatusBySkus`) puede rechazar un SKU que solo existe en el seed; (5) `fetchProducts` por http recorre todas las páginas (hasta 10.000): transicional, ADR-016. **Disparador:** BE-4 (stock y lotes), BE-5 (pedidos) y BE-9 (cuenta corriente).
+
+### 27. El alta de pedido deja confirmar sin vendedor ni forma de pago — DIFERIDO por decisión (2026-11-25) — Severidad: Media
+
+**Decisión tomada (2026-11-25, usuario):** por ahora no se agregan dependencias ni validaciones obligatorias; vendedor y forma de pago quedan **opcionales** en el alta de pedido y no se cambia el comportamiento. Primero se construyen las funciones; las dependencias entre campos y módulos se ven después. Criterio general para lo que sigue: priorizar completar funcionalidad sobre atar dependencias.
+
+Encontrado el 2026-11-25 en la primera corrida de navegador (`REGISTRO_VERIFICACION_2026-11-25.md`): con Vendedor y Forma de pago en "Seleccionar…", "Confirmar Pedido" guarda y el pedido queda con esas celdas vacías en el listado. Hay que decidir si son obligatorios (y entonces validar en el formulario y en `createOrder`) o si el vacío es válido. Mismo patrón que los ítems 16 y 17 (campos de `CreateOrderModal` sin consecuencia).
+
+### 28. Hallazgos de la corrida de navegador del 2026-11-25 sin corregir — Severidad: Baja/Media
+
+Detalle en `REGISTRO_VERIFICACION_2026-11-25.md` (segunda corrida). (1) `--color-bg-overlay` (usado por `Modal.css` y `SidePanel.css`) no está definido: hoy el fondo de los modales se ve atenuado por otro medio y definirlo cambiaría el aspecto; decidir el valor. (2) El Dashboard ("Pedidos recientes") y Pedidos leen datasets de mock distintos y sus números no coinciden. (3) ~~"Registrar entrega": inputs sin estilo~~ (corregido el 2026-11-25; la tabla puede seguir desbordando con la columna de motivo). (4) Las OC nuevas tienen id `po-<timestamp>` en vez de un correlativo (como el de pedidos, ADR-014). (5) El `console.warn` de `oc_branch` inválido sale 4 veces. (6) Los checklists P-22 y P-38 del unificado están desactualizados (el pedido lo mueven las entregas después de Preparando; la matriz de permisos requiere "Guardar").
+
+### 29. Conexión de BE-4 y BE-5 sin probar contra un backend real, y sus desvíos — Severidad: Media
+
+Registrado el 2026-11-25. Todo el camino http de stock, lotes, kardex, ajustes, reposición, sugerencias de compra y pedidos está escrito y detrás de `VITE_HTTP_SERVICES` (`stock`, `replenishment`, `orders`), con el mock por defecto, pero `sdgpd` no está migrado y nunca se corrió contra un backend. Lista completa de lo no verificado y de las desviaciones en `docs/PLAN_CONEXION_BE-4.md` (sección "EJECUTADO"). Abiertos: (1) ~~**C6**, `aggregates` en `GET /orders`~~ (resuelto y conectado el 2026-11-25); (2) el kardex por http **emula la paginación numerada** sobre el cursor (desviación del supuesto A4: "cargar más"); (3) las exportaciones por http se arman en el cliente (C3, BE-10; regla 3.3); (4) el filtro de Pedidos por vendedor y forma de pago no existe en el contrato; (5) el mock de ajustes no escribe en el kardex del mock; (6) `PENDIENTES #26` punto 1 (Stock Actual en cero con `products` por http) **deja de valer con `stock` por http**; (7) los pedidos siguen con importes `number` en pesos (#21): la moneda del pedido (`currency`) no tiene lugar en el dominio y la pantalla muestra todo como pesos.
+
+### 30. Cierre de Caja: lo que RF-TES-004 pide y no está — Severidad: Media
+
+Registrado el 2026-11-25. El cierre definitivo con conteo ciego y ajuste automático está (ver `ESTADO.md`). Falta, del requerimiento: apertura de caja y hora de bloqueo configurable, que el conteo lo haga el operador y la comparación otro usuario (supervisor), el pre-cierre y la reapertura con permiso, el cierre por sucursal o por caja (hoy hay una sola caja), y los cheques en cartera (RF-TES-005). Son decisiones de producto y de modelo (Tesorería, BE-9): no se ataron antes.
+
+### 31. Entregas por http (BE-6): lo que el contrato no trae y lo no verificado — Severidad: Media
+
+Registrado el 2026-11-25. `deliveries` por http (detrás de `VITE_HTTP_SERVICES`, mock por defecto) no se probó contra un backend real. Abiertos: (1) **C7**, agregados de `GET /deliveries` (contadores por estado y KPIs de Logística muestran "—"); (2) el contrato **no trae el cobro** de la entrega (`collectionAmount`): la columna "Cobro" y "Efectivo en la calle" muestran "—" y el alta no pide monto ni zona; decidir si el cobro viene de la factura (BE-9) o de la entrega; (3) los ids de evidencia se reemplazan por UUID propios (`toOpaqueEvidenceIds`) hasta que la UI suba archivos con `POST /uploads` (BE-7, `files.ts`); (4) `tripId`/`stopId` de la entrega no se mapean y los viajes siguen en mock (BE-7): el modo mixto `deliveries` http con viajes mock no es coherente (los viajes referencian ids de mock); (5) no hay cancelar ni reprogramar desde la calle por http (BE-7); (6) en mock, la confirmación de devolución solo baja lo pendiente del remito y no mueve el stock del mock; (7) el modal de confirmar devolución muestra el id de línea cuando el remito es de mock (no tiene nombre de producto); (8) `RegistrarEntregaModal` por http usa las líneas de la entrega, no las del pedido, y no se probó con entregas parciales del mismo pedido. Detalle en `docs/PLAN_CONEXION_BE-4.md`.
 
 ## Reportados pero no reproducidos (verificados y descartados)
 
@@ -430,14 +457,19 @@ escáner físico normalmente no dispara dos `Enter` en un intervalo tan corto.
 | 15 | `CreateClientModal` con 10 campos fantasma (nota: tabla no incluía este ítem hasta ahora, corregido al cerrarlo) | Cerrado (Tanda 16) | — |
 | 16 | `deliveryAddressSameAsFiscal`/`deliveryAddress` sin consumidor: el pedido usa la dirección fiscal | Vigente (decisión de producto pendiente) | Media |
 | 17 | `OrderDeliverySection`: dirección/localidad/contacto/teléfono fantasma en el alta de pedido | Vigente | Media |
-| 18 | `fetchProducts` completo dentro de 4 operaciones server-side (Tanda 14) | Vigente, documentado en ADR-016 | Media (a escala) |
+| 18 | `fetchProducts` completo dentro de 4 operaciones server-side (Tanda 14) | **Cerrado** (2026-11-25, `getProductStatusByIds`/`BySkus`) | — |
 | 19 | 5 líneas de pedido del seed con SKU inexistente; `createOrder` acepta SKUs desconocidos | **Cerrado** (Tandas 20/21; V17 en verde) | — |
 | 20 | SKUs/nombres huérfanos en `analytics.data`, `alerts.data`, `suppliers.data` | Vigente | Media / Baja |
 | 21 | `sumMoney`/`multiplyMoney`/`parseMoneyInput` sin consumidor de producción + 3 multiplicaciones de dinero en float | Vigente — se conecta con cada módulo (ADR-BE-006 §49-51) | Media |
 | 22 | `httpClient.request<T>` de viajes/entregas/vehículos/choferes tipan ids branded sin validar (sin DTO ni mapper) | Vigente — se resuelve al conectar cada módulo | Media / Alta al conectar |
 | 23 | `'' as Trip['id']` en `TripDetailPanel.tsx:119` (la regla de ESLint no veía el cast indexado) | **Cerrado** (Tanda 25: subcomponente `TripLivePosition` + regla extendida) | — |
 | 24 | Rango de preset fijo memoizado: una pantalla abierta de un día para otro filtra por el día anterior | Vigente — sin disparador, decisión pendiente | Baja |
-| 25 | `fetchClientsCatalog` sin consumidor de producción (solo v17) | Vigente — se borra al reescribir ese chequeo | Baja |
+| 25 | `fetchClientsCatalog` sin consumidor de producción (solo v17) | **Cerrado** (2026-11-25, borrada; v17 reescrito) | — |
 | 26 | Con `products`/`clients` por http, stock, cuentas corrientes y filtros de vendedor/estado siguen mock o en cero | Vigente — se resuelve con BE-4/BE-5/BE-9 | Media |
+| 27 | El alta de pedido deja confirmar sin vendedor ni forma de pago | Diferido por decisión (2026-11-25): quedan opcionales | Media |
+| 28 | Hallazgos sin corregir de la corrida de navegador del 2026-11-25 (overlay, datasets del Dashboard, estilos, ids de OC, warning repetido) | Vigente | Baja / Media |
+| 29 | Conexión de BE-4/BE-5 sin probar contra un backend real, C6 y desvíos | Vigente — se prueba al migrar `sdgpd` | Media |
+| 30 | Cierre de Caja: apertura, supervisor, reapertura, multi-caja y cheques (RF-TES-004/005) | Vigente — decisión de producto, se ata con BE-9 | Media |
+| 31 | Entregas por http (BE-6): C7, cobro ausente, evidencia, viajes en mock y no verificado | Vigente — se prueba al migrar `sdgpd` y con BE-7 | Media |
 | — | `NewTransactionModal` formato de hora | No reproduce | — |
 | — | `OrderProductsSection` `await` faltante | No reproduce (resuelto o nunca existió así) | — |

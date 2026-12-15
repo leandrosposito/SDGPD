@@ -4,13 +4,22 @@ import { asOrderId } from '@/shared/types/ids.types'
 import type { PageQuery, PageResult, ExportResult } from '@/shared/types/pagination.types'
 import { MAX_EXPORT_ROWS } from '@/shared/types/pagination.types'
 import { ORDERS_MOCK_DATA } from '@/data/mock/orders.data'
-import { httpClient } from '@/shared/api/httpClient'
+import { httpClient, isHttpService } from '@/shared/api/httpClient'
+import { MAX_PAGE_SIZE, orderPageSchema, orderSchema } from '@sdgpd/contracts'
+import {
+  buildCreateOrderRequest,
+  commercialStatusForLegacyFilter,
+  orderAggregatesFromWire,
+  orderFromWire,
+  orderSummaryFromWire,
+  type HttpOrderExtras,
+} from './orders.wire'
 import { ApiError } from '@/shared/api/ApiError'
 import type { OrderDTO, OrdersPageDTO, OrdersAggregatesDTO, CreateOrderResponseDTO } from './dto'
 import { orderFromDTO, orderToDTO, orderFormInputToDTO, type OrderFormInput } from './mapper'
 import type { OrderProjectionForAggregation } from '@/modules/dashboard/api/dashboardAggregates'
 import { getActiveDeliveriesForOrder } from '@/modules/logistics/services/deliveries.service'
-import { fetchProducts } from '@/shared/api/products/products.service'
+import { getProductStatusBySkus } from '@/shared/api/products/products.service'
 import { getClientById } from '@/modules/clients/api/clients.service'
 import { getCreateOrderBlockReason, type CreateOrderReason } from '@/shared/utils/orderEligibility'
 import { maxOrderNumberSuffix, formatOrderNumber } from '@/shared/utils/orderNumber'
@@ -33,6 +42,7 @@ export type {
 } from './orders.types'
 
 export type { OrderFormInput }
+export type { HttpOrderExtras }
 
 // ============================================================
 // orders.service — Único punto del proyecto que habla con httpClient
@@ -151,6 +161,73 @@ function resolveMockOrdersPage(
   }
 }
 
+// ------------------------------------------------------------
+// BE-5: pedidos por http (GET/POST /orders). Con 'orders' por http el servidor persiste solo el eje
+// comercial: el alta ES la confirmacion (reserva stock en la sucursal de origen), la cancelacion
+// libera la reserva y el `status` legado es derivado (hoy solo `pending` o `cancelled`; el resto lo
+// derivan las entregas, BE-6). Sin verificar contra un backend real (sdgpd sin migrar).
+// Lo que el contrato todavia no cubre y queda sin efecto por http: el filtro por vendedor y por
+// forma de pago, y los agregados de las tarjetas (PLAN_CONEXION_BE-4.md, pedido C6).
+// ------------------------------------------------------------
+const NO_MOCK = (): never => {
+  throw new Error('orders: el mock no aplica con el service por http.')
+}
+
+const ORDER_WIRE_SORT: Record<OrdersSortField, 'createdAt' | 'total' | 'clientName'> = {
+  date: 'createdAt',
+  totalAmount: 'total',
+  clientName: 'clientName',
+}
+
+// Un pedido completo del servidor (con `version`), o undefined si no existe.
+async function readOrderWire(orderId: string, signal?: AbortSignal) {
+  try {
+    const raw = await httpClient.request<unknown>({
+      method: 'GET',
+      path: `orders/${encodeURIComponent(orderId)}`,
+      service: 'orders',
+      signal,
+      mock: NO_MOCK,
+    })
+    return orderSchema.parse(raw)
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400))
+      return undefined
+    throw error
+  }
+}
+
+async function fetchOrdersWirePage(
+  filters: OrdersQueryFilters,
+  page: number,
+  pageSize: number,
+  sort: { field: OrdersSortField; direction: 'asc' | 'desc' } | undefined,
+  signal?: AbortSignal
+) {
+  const statusFilter = commercialStatusForLegacyFilter(filters.status)
+  if (statusFilter.matchesNothing) {
+    return { items: [], total: 0, page: 1, pageSize }
+  }
+  const raw = await httpClient.request<unknown>({
+    method: 'GET',
+    path: 'orders',
+    service: 'orders',
+    params: {
+      page,
+      pageSize,
+      sortField: sort ? ORDER_WIRE_SORT[sort.field] : undefined,
+      sortDirection: sort ? sort.direction : undefined,
+      search: filters.search?.trim() || undefined,
+      commercialStatus: statusFilter.commercialStatus,
+      from: filters.dateFrom,
+      to: filters.dateTo,
+    },
+    signal,
+    mock: NO_MOCK,
+  })
+  return orderPageSchema.parse(raw)
+}
+
 // fetchPage de usePagedQuery — firma exacta (query, signal?), nombre
 // estable (usePagedQuery usa `.name` para identificar la query en el
 // cache de TanStack Query desde Tanda 2, ver GUIA_MIGRACION_MODULO.md).
@@ -158,6 +235,22 @@ export async function getOrdersPage(
   query: PageQuery<OrdersQueryFilters, OrdersSortField>,
   signal?: AbortSignal
 ): Promise<PageResult<Order, OrdersAggregates>> {
+  if (isHttpService('orders')) {
+    const result = await fetchOrdersWirePage(
+      query.filters,
+      query.page,
+      query.pageSize,
+      query.sort,
+      signal
+    )
+    return {
+      items: result.items.map(orderSummaryFromWire),
+      total: result.total,
+      page: result.page,
+      pageSize: result.pageSize,
+      aggregates: result.aggregates ? orderAggregatesFromWire(result.aggregates) : undefined,
+    }
+  }
   const pageDTO = await httpClient.request<OrdersPageDTO>({
     method: 'GET',
     path: '/orders',
@@ -203,6 +296,17 @@ export async function exportOrders(
   filters: OrdersQueryFilters,
   sort?: { field: OrdersSortField; direction: 'asc' | 'desc' }
 ): Promise<ExportResult<Order>> {
+  if (isHttpService('orders')) {
+    // El export por job llega en BE-10 (C3): mientras, se arma en el cliente recorriendo las paginas.
+    const items: Order[] = []
+    for (let page = 1; items.length < MAX_EXPORT_ROWS; page++) {
+      const result = await fetchOrdersWirePage(filters, page, MAX_PAGE_SIZE, sort)
+      items.push(...result.items.map(orderSummaryFromWire))
+      if (items.length >= result.total || result.items.length === 0)
+        return { items, truncated: false }
+    }
+    return { items: items.slice(0, MAX_EXPORT_ROWS), truncated: true }
+  }
   return httpClient
     .request<ExportResult<OrderDTO>>({
       method: 'GET',
@@ -279,10 +383,58 @@ function nextOrderLineId(index: number): string {
 // ApiError queda solo para fallas de infraestructura.
 export type { CreateOrderReason }
 
+// Rechazos de negocio del servidor (orderErrorCodes de @sdgpd/contracts) en el vocabulario del front.
+function createOrderReasonFromServer(code: string | undefined): CreateOrderReason {
+  switch (code) {
+    case 'invalid-client':
+      return 'client-not-found'
+    case 'inactive-client':
+      return 'inactive-client'
+    case 'invalid-product':
+      return 'product-not-found'
+    case 'inactive-product':
+      return 'inactive-product'
+    case 'insufficient-stock':
+      return 'insufficient-stock'
+    default:
+      return 'order-rejected'
+  }
+}
+
 export async function createOrder(
   empresaId: string,
-  input: OrderFormInput
+  input: OrderFormInput,
+  // Solo http: lo que el contrato pide y el formulario del mock no tiene (sucursal, lista de precios,
+  // ids de producto y descuentos por unidad). El cuerpo nunca lleva precios ni totales.
+  httpExtras?: HttpOrderExtras,
+  // POST con Idempotency-Key (ADR-BE-005): un doble click reusa la misma.
+  idempotencyKey: string = crypto.randomUUID()
 ): Promise<CreateOrderResult> {
+  if (isHttpService('orders')) {
+    if (!httpExtras || httpExtras.lines.length !== input.items.length) {
+      return { success: false, reason: 'order-rejected', detail: 'Faltan datos del pedido.' }
+    }
+    try {
+      const raw = await httpClient.request<unknown>({
+        method: 'POST',
+        path: 'orders',
+        service: 'orders',
+        body: buildCreateOrderRequest(input, httpExtras),
+        idempotencyKey,
+        mock: NO_MOCK,
+      })
+      return { success: true, order: orderFromWire(orderSchema.parse(raw)) }
+    } catch (error) {
+      if (error instanceof ApiError && error.serverCode && error.status === 422) {
+        return {
+          success: false,
+          reason: createOrderReasonFromServer(error.serverCode),
+          detail: error.message,
+        }
+      }
+      throw error
+    }
+  }
   const response = await httpClient.request<CreateOrderResponseDTO>({
     method: 'POST',
     path: '/orders',
@@ -297,16 +449,18 @@ export async function createOrder(
         input.items.length === 0 ? null : await getClientById(empresaId, input.clientId)
       // Tanda 14 (hallazgo Tanda 12 a medias): mismo razonamiento para
       // productos dados de baja (OrderItem no tiene productId, solo
-      // sku — ver order.types.ts). DEUDA (ADR-016): fetchProducts trae
-      // el catalogo completo sin limite para validar N items.
+      // sku — ver order.types.ts). ADR-016: lookup acotado a los
+      // skus del pedido (getProductStatusBySkus), no el catalogo entero.
       // Tanda 21 (PENDIENTES 19): un sku que no resuelve a ningun
       // producto se rechaza como 'product-not-found' — antes el
       // `find(...)?.status === 'inactive'` lo dejaba pasar en silencio.
       let unknownItem: OrderFormInput['items'][number] | undefined
       let inactiveItem: OrderFormInput['items'][number] | undefined
       if (client?.isActive) {
-        const products = await fetchProducts(empresaId)
-        const statusBySku = new Map(products.map(p => [p.sku, p.status]))
+        const statusBySku = await getProductStatusBySkus(
+          empresaId,
+          input.items.map(item => item.sku)
+        )
         unknownItem = input.items.find(item => !statusBySku.has(item.sku))
         inactiveItem = input.items.find(item => statusBySku.get(item.sku) === 'inactive')
       }
@@ -394,6 +548,9 @@ export async function advanceOrderStatus(
   empresaId: string,
   orderId: string
 ): Promise<OrderStatusTransitionResult> {
+  // Con 'orders' por http el estado legado es derivado de las entregas y facturas (BE-6/BE-9): no
+  // hay endpoint para avanzarlo a mano.
+  if (isHttpService('orders')) return { success: false, orderId, reason: 'derived-status' }
   return httpClient.request<OrderStatusTransitionResult>({
     method: 'PUT',
     path: `/orders/${orderId}/advance`,
@@ -446,6 +603,35 @@ export async function cancelOrder(
   empresaId: string,
   orderId: string
 ): Promise<OrderStatusTransitionResult> {
+  if (isHttpService('orders')) {
+    // POST /orders/{id}/cancel lleva la `version` del pedido leido y libera la reserva de stock.
+    const wire = await readOrderWire(orderId)
+    if (!wire) return { success: false, orderId, reason: 'not-found' }
+    try {
+      await httpClient.request<unknown>({
+        method: 'POST',
+        path: `orders/${orderId}/cancel`,
+        service: 'orders',
+        body: { version: wire.version },
+        idempotencyKey: crypto.randomUUID(),
+        mock: NO_MOCK,
+      })
+      return {
+        success: true,
+        orderId,
+        previousStatus: orderFromWire(wire).status,
+        newStatus: 'cancelled',
+      }
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        (error.serverCode === 'order-already-cancelled' || error.serverCode === 'order-locked')
+      ) {
+        return { success: false, orderId, reason: 'invalid-status-for-cancel' }
+      }
+      throw error
+    }
+  }
   return httpClient.request<OrderStatusTransitionResult>({
     method: 'PUT',
     path: `/orders/${orderId}/cancel`,
@@ -520,6 +706,10 @@ export async function getOrderById(
   orderId: OrderId,
   signal?: AbortSignal
 ): Promise<Order | undefined> {
+  if (isHttpService('orders')) {
+    const wire = await readOrderWire(orderId, signal)
+    return wire ? orderFromWire(wire) : undefined
+  }
   const dto = await httpClient.request<OrderDTO | undefined>({
     method: 'GET',
     path: `/orders/${orderId}`,

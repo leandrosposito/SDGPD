@@ -1,4 +1,5 @@
-import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common'
+import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common'
+import { APP_CONFIG, type AppConfig } from '../config/config.ts'
 import { Database } from './database.ts'
 
 /** Cada cuánto se borran las claves vencidas. El TTL es de 48 h: con un barrido cada 15 min alcanza. */
@@ -14,9 +15,13 @@ export class IdempotencyCleanupService implements OnApplicationBootstrap, OnAppl
   private readonly logger = new Logger('IdempotencyCleanup')
   private timer: NodeJS.Timeout | undefined
 
-  constructor(private readonly database: Database) {}
+  constructor(
+    private readonly database: Database,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
 
   onApplicationBootstrap(): void {
+    if (!this.config.runtime.intervalCleanup) return
     this.timer = setInterval(() => void this.runOnce(), IDEMPOTENCY_CLEANUP_INTERVAL_MS)
     this.timer.unref()
   }

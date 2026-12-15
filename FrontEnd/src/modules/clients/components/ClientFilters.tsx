@@ -1,4 +1,5 @@
 import { type FC } from 'react'
+import { ENABLED_MODULES } from '@/shared/config/modulesConfig'
 import { CLIENT_ACCOUNT_STATUS_LABEL, CLIENT_ACCOUNT_STATUS_ORDER } from '../clientStatusLabels'
 
 interface ClientFiltersProps {
@@ -43,24 +44,26 @@ export const ClientFilters: FC<ClientFiltersProps> = ({
         />
       </div>
       <div className="client-filters__grid">
-        <select
-          className="client-filters__select"
-          value={zone}
-          onChange={e => onZoneChange(e.target.value)}
-        >
-          <option value="">Todas las Zonas</option>
-          <option value="Norte">Norte</option>
-          <option value="Sur">Sur</option>
-          <option value="Centro">Centro</option>
-        </select>
+        {ENABLED_MODULES.orders && (
+          <select
+            className="client-filters__select"
+            value={zone}
+            onChange={e => onZoneChange(e.target.value)}
+          >
+            <option value="">Todas las Zonas</option>
+            <option value="Norte">Norte</option>
+            <option value="Sur">Sur</option>
+            <option value="Centro">Centro</option>
+          </select>
+        )}
         <select
           className="client-filters__select"
           value={seller}
           onChange={e => onSellerChange(e.target.value)}
         >
-          <option value="">Todos los Vendedores</option>
-          <option value="Gonzalez, Maria">Gonzalez, Maria</option>
-          <option value="Ramirez, Carlos">Ramirez, Carlos</option>
+          <option value="">Todos los Responsables</option>
+          <option value="Usuario de Demostracion">Usuario de Demostracion</option>
+          <option value="Equipo INNOV">Equipo INNOV</option>
         </select>
         <select
           className="client-filters__select"

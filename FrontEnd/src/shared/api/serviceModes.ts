@@ -1,12 +1,10 @@
 // ============================================================
 // serviceModes — que services van por HTTP contra el backend (BE-1b).
 //
-// UN solo lugar: la variable VITE_HTTP_SERVICES (lista separada por
-// comas), que lee httpClient.ts. Ejemplo para trabajar contra el backend
-// con el seed: VITE_HTTP_SERVICES=auth,session,users,roles,branches en
-// FrontEnd/.env.local. Sin la variable (o vacia), TODO sigue en mock como
-// antes de BE-1b: sesion mock y sin pantalla de login, para poder
-// trabajar sin backend.
+// CONNECTABLE_SERVICES es la lista permitida. VITE_HTTP_SERVICES puede
+// limitarla explicitamente; en desarrollo, si no se define, todo sigue
+// en mock. En produccion, si no se define, se habilita toda la lista.
+// Ejemplo de desarrollo: VITE_HTTP_SERVICES=auth,session,users,roles,branches.
 //
 // Solo se pueden declarar los services que el backend ya sirve
 // (CONNECTABLE_SERVICES). Un nombre desconocido es un error de
@@ -15,8 +13,10 @@
 // - 'auth' y 'session' van juntos (el login devuelve la sesion y la
 //   sesion necesita el token del login);
 // - 'users', 'roles', 'branches', desde BE-2 'suppliers', 'vehicles', 'drivers'
-//   y 'motivos', y desde BE-3 'products', 'clients' y 'price-lists' exigen
-//   'auth' (necesitan el token).
+//   y 'motivos', y desde BE-3 'products', 'clients' y 'price-lists', y desde BE-4/BE-5
+//   'stock', 'replenishment' y 'orders' exigen 'auth' (necesitan el token);
+// - 'stock' exige 'products', 'replenishment' exige 'stock' y 'orders' exige
+//   'products', 'clients', 'price-lists' y 'stock'; 'deliveries' (BE-6) exige 'orders' y 'motivos'.
 // Este archivo no lee import.meta.env: asi lo puede ejercitar `node`
 // (scripts/smoke/be-1b.smoke.mjs).
 // ============================================================
@@ -35,6 +35,15 @@ export const CONNECTABLE_SERVICES = [
   'products',
   'clients',
   'price-lists',
+  // BE-4: saldos, lotes, kardex, ajustes y sugerencias de compra ('stock') y solicitudes de
+  // reposicion ('replenishment'). BE-5: pedidos ('orders').
+  'stock',
+  'replenishment',
+  'orders',
+  // BE-6: entregas, remitos y devoluciones. Viajes y paradas siguen en mock hasta BE-7.
+  'deliveries',
+  // INNOV Company: CRM, Oportunidades, Presupuestos, Contratos, Proyectos, Tareas, Documentos, Finanzas.
+  'innov',
 ] as const
 export type ServiceName = (typeof CONNECTABLE_SERVICES)[number]
 
@@ -49,8 +58,13 @@ function isServiceName(value: string): value is ServiceName {
   return CONNECTABLE_SERVICES.some(s => s === value)
 }
 
-export function parseHttpServices(raw: string | undefined): ReadonlySet<ServiceName> {
-  const names = (raw ?? '')
+export function parseHttpServices(
+  raw: string | undefined,
+  mode = 'development'
+): ReadonlySet<ServiceName> {
+  const configured = raw?.trim()
+  const source = configured || (mode === 'production' ? CONNECTABLE_SERVICES.join(',') : '')
+  const names = source
     .split(',')
     .map(s => s.trim())
     .filter(s => s !== '')
@@ -77,9 +91,30 @@ export function parseHttpServices(raw: string | undefined): ReadonlySet<ServiceN
     'products',
     'clients',
     'price-lists',
+    'stock',
+    'replenishment',
+    'orders',
+    'deliveries',
+    'innov',
   ] as const) {
     if (services.has(name) && !services.has('auth')) {
       throw new ServiceModesError(`"${name}" necesita "auth" (va con el token de la sesion)`)
+    }
+  }
+  // Los ids del backend son UUID y los del mock no lo son: un service que referencia a otro por id
+  // solo funciona si el otro tambien va por http (PLAN_CONEXION_BE-4.md, A1).
+  const needs: ReadonlyArray<readonly [ServiceName, readonly ServiceName[]]> = [
+    ['stock', ['products']],
+    ['replenishment', ['stock']],
+    ['orders', ['products', 'clients', 'price-lists', 'stock']],
+    ['deliveries', ['orders', 'motivos']],
+  ]
+  for (const [name, deps] of needs) {
+    if (!services.has(name)) continue
+    for (const dep of deps) {
+      if (!services.has(dep)) {
+        throw new ServiceModesError(`"${name}" necesita "${dep}" (sus ids son del backend)`)
+      }
     }
   }
   return services

@@ -150,11 +150,22 @@ export const TabUsersRoles: FC = () => {
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
         <h3 className="settings-section-title" style={{ marginBottom: 0, borderBottom: 'none' }}>
           Directorio de Usuarios
         </h3>
-        <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
+        <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="client-modal-btn client-modal-btn--outline"
+            onClick={() =>
+              toast.info(
+                'Recuperación de contraseña: un administrador puede restablecer la clave desde "Editar" en el usuario correspondiente. El envío autónomo por correo requiere SMTP configurado en backend.'
+              )
+            }
+          >
+            Recuperación de contraseña
+          </button>
           {usersExportAvailable && (
             <ExportButton
               fileNamePrefix="usuarios"

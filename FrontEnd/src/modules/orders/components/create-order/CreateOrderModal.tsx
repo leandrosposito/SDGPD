@@ -10,8 +10,13 @@ import type { ClientAccount } from '@/shared/types/client.types'
 import type { PriceList } from '@/shared/types/priceList.types'
 import { fetchPriceLists } from '@/shared/api/price-lists/price-lists.service'
 import { isOverCreditLimit } from '@/shared/utils/creditLimit'
-import { createOrder, type OrderFormInput } from '@/modules/orders/api/orders.service'
+import {
+  createOrder,
+  type OrderFormInput,
+  type HttpOrderExtras,
+} from '@/modules/orders/api/orders.service'
 import { todayLocalDateString } from '@/shared/utils/date'
+import { computeOrderLine, computeOrderTotals } from '@sdgpd/contracts'
 import { describeCreateOrderReason } from '@/shared/utils/orderEligibility'
 
 // Referencia estable: ver mismo patron en ComprasPage/InventoryPage.
@@ -35,6 +40,7 @@ interface CreateOrderModalProps {
 
 export const CreateOrderModal: FC<CreateOrderModalProps> = ({ isOpen, onClose, onConfirm }) => {
   const empresaId = useSessionStore(s => s.session?.company.id)
+  const activeBranchId = useSessionStore(s => s.activeBranchId)
   const queryClient = useQueryClient()
   const [isSaving, setIsSaving] = useState(false)
 
@@ -94,15 +100,32 @@ export const CreateOrderModal: FC<CreateOrderModalProps> = ({ isOpen, onClose, o
   const [phone, setPhone] = useState('')
   const [notes, setNotes] = useState('')
 
-  // Totals Computation
-  const subtotal = useMemo(
-    () => items.reduce((acc, item) => acc + item.price * item.quantity, 0),
-    [items]
-  )
-  const discount = useMemo(
-    () => items.reduce((acc, item) => acc + item.discount * item.quantity, 0),
-    [items]
-  )
+  // Vista previa de los totales: la misma cuenta que hace el servidor (computeOrderLine /
+  // computeOrderTotals de @sdgpd/contracts, BE-5: IVA por linea, redondeo al centavo). La pantalla
+  // trabaja en pesos y la cuenta en centavos: se convierte solo aca. El servidor recalcula todo con
+  // el precio de la lista de precios: esto es solo para mostrar.
+  const totals = useMemo(() => {
+    try {
+      const lines = items.map(item =>
+        computeOrderLine({
+          quantity: item.quantity,
+          unitPrice: Math.round(item.price * 100),
+          unitDiscount: Math.round(item.discount * 100),
+          taxRateBp: item.taxRateBp,
+        })
+      )
+      const result = computeOrderTotals(lines)
+      return {
+        subtotal: result.subtotal / 100,
+        discount: result.discount / 100,
+        tax: result.tax / 100,
+        total: result.total / 100,
+      }
+    } catch {
+      // un descuento por encima del precio o una cantidad invalida: sin vista previa hasta corregirlo
+      return { subtotal: 0, discount: 0, tax: 0, total: 0 }
+    }
+  }, [items])
 
   const handleClose = () => {
     // Reset state on close
@@ -139,9 +162,6 @@ export const CreateOrderModal: FC<CreateOrderModalProps> = ({ isOpen, onClose, o
       return
     }
 
-    const tax = (subtotal - discount) * 0.21
-    const totalAmount = subtotal - discount + tax
-
     const input: OrderFormInput = {
       clientId: selectedClient.id,
       clientName: selectedClient.clientName,
@@ -149,10 +169,10 @@ export const CreateOrderModal: FC<CreateOrderModalProps> = ({ isOpen, onClose, o
       clientZone: selectedClient.zone,
       sellerName: seller,
       paymentMethod: paymentMethod as Order['paymentMethod'],
-      subtotal,
-      discount,
-      tax,
-      totalAmount,
+      subtotal: totals.subtotal,
+      discount: totals.discount,
+      tax: totals.tax,
+      totalAmount: totals.total,
       notes,
       items: items.map(item => ({
         sku: item.sku,
@@ -165,7 +185,20 @@ export const CreateOrderModal: FC<CreateOrderModalProps> = ({ isOpen, onClose, o
 
     setIsSaving(true)
     try {
-      const result = await createOrder(empresaId, input)
+      // Solo lo usa 'orders' por http: sucursal de origen (de ahi sale la reserva de stock), lista de
+      // precios y los ids/descuentos por unidad de cada linea. Nunca precios ni totales.
+      const httpExtras: HttpOrderExtras | undefined = activeBranchId
+        ? {
+            branchId: activeBranchId,
+            priceListId: priceListId || undefined,
+            deliveryAddress: address,
+            lines: items.map(item => ({
+              productId: item.id,
+              unitDiscount: Math.round(item.discount * 100),
+            })),
+          }
+        : undefined
+      const result = await createOrder(empresaId, input, httpExtras)
       if (!result.success) {
         toast.error(describeCreateOrderReason(result.reason, result.detail))
         // El rechazo server-side significa que el catalogo cacheado
@@ -229,7 +262,12 @@ export const CreateOrderModal: FC<CreateOrderModalProps> = ({ isOpen, onClose, o
           priceListPercentBp={priceListPercentBp}
         />
 
-        <OrderTotalsSection subtotal={subtotal} discount={discount} taxRate={0.21} />
+        <OrderTotalsSection
+          subtotal={totals.subtotal}
+          discount={totals.discount}
+          tax={totals.tax}
+          total={totals.total}
+        />
 
         <OrderDeliverySection
           address={address}

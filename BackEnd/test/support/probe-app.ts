@@ -24,7 +24,6 @@ import { Test } from '@nestjs/testing'
 import { cursorListQuerySchema, offsetListQuerySchema } from '@sdgpd/contracts'
 import { and, count, eq, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
-import { AppModule } from '../../src/app.module.ts'
 import { configureApp } from '../../src/http/api-prefix.ts'
 import { AuthGuard } from '../../src/auth/auth.guard.ts'
 import { DEFAULT_ROUTE_ALLOWLIST, Public, RequirePermission, ROUTE_ALLOWLIST } from '../../src/auth/route-policy.ts'
@@ -39,6 +38,7 @@ import { BusinessRuleError } from '../../src/http/errors.ts'
 import { ListQueryPipe } from '../../src/http/list-query.pipe.ts'
 import { ZodValidationPipe } from '../../src/http/zod-validation.pipe.ts'
 import { testConfig } from './db.ts'
+import { testAppModule } from './app-module.ts'
 
 export const TEST_EMPRESA_HEADER = 'x-test-empresa'
 export const TEST_USER_HEADER = 'x-test-user'
@@ -197,7 +197,7 @@ export type ProbeApp = { app: INestApplication<Server>; database: Database }
 
 export async function createProbeApp(maxConnections = 2): Promise<ProbeApp> {
   const moduleRef = await Test.createTestingModule({
-    imports: [AppModule.register(testConfig(maxConnections))],
+    imports: [testAppModule(testConfig(maxConnections))],
     controllers: [ProbeController, AuthProbeController],
   })
     .overrideProvider(AuthGuard)

@@ -182,7 +182,11 @@ export const OrdersPage: FC = () => {
     }
     const result = await advanceOrderStatus(empresaId, order.id)
     if (!result.success || !result.newStatus) {
-      toast.error('No se pudo actualizar el estado del pedido.')
+      toast.error(
+        result.reason === 'derived-status'
+          ? 'El estado de este pedido lo mueven las entregas: no se avanza a mano.'
+          : 'No se pudo actualizar el estado del pedido.'
+      )
       return
     }
     const newStatus = result.newStatus

@@ -90,3 +90,38 @@
 .tab-adjustments__btn-submit:hover {
   background: var(--color-accent-hover);
 }
+
+.tab-adjustments__selected {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+}
+
+.tab-adjustments__btn-link {
+  margin-left: var(--space-2);
+  color: var(--color-accent-light);
+  text-decoration: underline;
+  font-size: var(--font-size-xs);
+}
+
+.tab-adjustments__matches {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.tab-adjustments__match {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  border-radius: var(--radius-sm);
+}
+
+.tab-adjustments__match:hover {
+  background: var(--color-bg-hover);
+}

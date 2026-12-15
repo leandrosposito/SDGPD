@@ -1,11 +1,16 @@
 import { defaultClientConditions, defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { cloudflare } from '@cloudflare/vite-plugin'
 import { fileURLToPath } from 'node:url'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [cloudflare(), react()],
   server: {
+    fs: {
+      // Permite resolver ../packages/contracts/src incluso si vite corre directo desde FrontEnd/.
+      allow: [fileURLToPath(new URL('..', import.meta.url))],
+    },
     // BE-1b: /api va al backend en desarrollo, SIN reescribir la ruta (el
     // backend sirve todo bajo /api). Para el navegador es el mismo origen, asi
     // que la cookie de refresh (SameSite=Strict, Path=/api/auth/refresh) viaja
@@ -29,6 +34,9 @@ export default defineConfig(({ mode }) => ({
     dedupe: ['zod'],
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@sdgpd/contracts': fileURLToPath(
+        new URL('../packages/contracts/src/index.ts', import.meta.url)
+      ),
     },
   },
   build: {

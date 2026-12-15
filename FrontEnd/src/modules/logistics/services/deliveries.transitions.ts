@@ -9,7 +9,8 @@ import { asDeliveryHistoryEventId } from '@/shared/types/ids.types'
 import { puedeTransicionar } from '@/shared/types/deliveryStatus.types'
 import { getMotivoCatalog } from '@/shared/api/motivos/motivos.service'
 import { MOTIVO_OTRO_CODIGO } from '@/shared/types/motivo.types'
-import { httpClient } from '@/shared/api/httpClient'
+import { httpClient, isHttpService } from '@/shared/api/httpClient'
+import { reprogramDeliveryHttp, transitionDeliveryHttp } from './deliveries.http'
 
 // Tanda 10B: withIdempotency se extrajo a shared/utils/idempotency.ts
 // (antes vivia solo aca) para que trips.service.ts#registerPod pueda
@@ -65,6 +66,7 @@ export async function transitionDelivery(
   hasta: DeliveryStatus,
   quien: string
 ): Promise<DeliveryTransitionResult> {
+  if (isHttpService('deliveries')) return transitionDeliveryHttp(idempotencyKey, deliveryId, hasta)
   return httpClient.request<DeliveryTransitionResult>({
     method: 'PUT',
     path: `/deliveries/${deliveryId}/transition`,
@@ -110,6 +112,7 @@ export async function reprogramDelivery(
   deliveryId: DeliveryId,
   input: ReprogramDeliveryInput
 ): Promise<ReprogramDeliveryResult> {
+  if (isHttpService('deliveries')) return reprogramDeliveryHttp(idempotencyKey, deliveryId, input)
   return httpClient.request<ReprogramDeliveryResult>({
     method: 'PUT',
     path: `/deliveries/${deliveryId}/reprogram`,

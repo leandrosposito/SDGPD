@@ -33,9 +33,11 @@ export const StockAdjustmentModal: FC<StockAdjustmentModalProps> = ({
   useEffect(() => {
     if (!isOpen || !product || !activeBranchId) return
     let cancelled = false
-    getStockForBranch(empresaId ?? '', product.id, activeBranchId).then(record => {
-      if (!cancelled) setCurrentStock(record?.stock ?? 0)
-    })
+    getStockForBranch(empresaId ?? '', product.id, activeBranchId, undefined, product.sku).then(
+      record => {
+        if (!cancelled) setCurrentStock(record?.stock ?? 0)
+      }
+    )
     return () => {
       cancelled = true
     }

@@ -8,18 +8,18 @@ import { Test } from '@nestjs/testing'
 import { ACTIONS, type Action, MODULES, type Module } from '@sdgpd/contracts'
 import { eq } from 'drizzle-orm'
 import request, { type Response } from 'supertest'
-import { AppModule } from '../../src/app.module.ts'
 import { apiPath, configureApp } from '../../src/http/api-prefix.ts'
 import { Database, type TenantTx } from '../../src/db/database.ts'
 import { newId } from '../../src/db/ids.ts'
 import { auditLog, branches, companies, rolePermissions, roles, userBranches, users } from '../../src/db/schema/index.ts'
 import { testConfig } from './db.ts'
+import { testAppModule } from './app-module.ts'
 import { removeTestCompany, TEST_PASSWORD, testPasswordHash } from './tenants.ts'
 
 export type AuthApp = { app: INestApplication<Server>; database: Database }
 
 export async function createAuthApp(controllers: Type[] = []): Promise<AuthApp> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(testConfig())], controllers }).compile()
+  const moduleRef = await Test.createTestingModule({ imports: [testAppModule(testConfig())], controllers }).compile()
   const app = moduleRef.createNestApplication<INestApplication<Server>>({ logger: false })
   configureApp(app)
   await app.init()

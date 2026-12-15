@@ -17,12 +17,12 @@ import {
 } from '@sdgpd/contracts'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { AppModule } from '../../src/app.module.ts'
 import { configureApp } from '../../src/http/api-prefix.ts'
 import { Public, RequirePermission } from '../../src/auth/route-policy.ts'
 import { newId } from '../../src/db/ids.ts'
 import { auditLog } from '../../src/db/schema/index.ts'
 import { testConfig } from '../support/db.ts'
+import { testAppModule } from '../support/app-module.ts'
 import {
   ALL_PERMISSIONS,
   type AuthApp,
@@ -252,7 +252,7 @@ describe('aislamiento por los endpoints', () => {
 
 describe('verificación de arranque', () => {
   async function boot(controller: new () => object): Promise<unknown> {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(testConfig())], controllers: [controller] }).compile()
+    const moduleRef = await Test.createTestingModule({ imports: [testAppModule(testConfig())], controllers: [controller] }).compile()
     const nest = moduleRef.createNestApplication<INestApplication<Server>>({ logger: false })
     configureApp(nest)
     try {

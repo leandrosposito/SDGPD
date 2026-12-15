@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common'
+import { Body, Controller, Get, Inject, Param, Post, Put, Query } from '@nestjs/common'
 import {
   type CreateUserRequest,
   createUserRequestSchema,
@@ -12,7 +12,7 @@ import {
   type UserPage,
 } from '@sdgpd/contracts'
 import { and, count, eq, inArray, type SQL } from 'drizzle-orm'
-import { hashPassword } from '../auth/passwords.ts'
+import { PASSWORD_HASHER, type PasswordHasher } from '../auth/password-hasher.ts'
 import { RequirePermission } from '../auth/route-policy.ts'
 import { type Actor, CurrentActor } from '../context/actor.ts'
 import type { CommandTx } from '../db/command.ts'
@@ -66,7 +66,10 @@ async function syncBranches(tx: CommandTx, userId: string, empresaId: string, br
  */
 @Controller('users')
 export class UsersController {
-  constructor(private readonly database: Database) {}
+  constructor(
+    private readonly database: Database,
+    @Inject(PASSWORD_HASHER) private readonly passwords: PasswordHasher,
+  ) {}
 
   @Get()
   @RequirePermission('settings', 'ver')
@@ -109,7 +112,7 @@ export class UsersController {
         empresaId: tx.actor.empresaId,
         email: body.email,
         fullName: body.fullName,
-        passwordHash: await hashPassword(body.password),
+        passwordHash: await this.passwords.hash(body.password),
         roleId: body.roleId,
         active: body.active,
       })

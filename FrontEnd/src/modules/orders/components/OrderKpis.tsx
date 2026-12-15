@@ -2,6 +2,7 @@ import type { FC } from 'react'
 import type { OrdersAggregates } from '../api/orders.service'
 import './OrderKpis.css'
 import { formatCurrency } from '@/shared/utils/format'
+import { formatMoney } from '@/shared/utils/money'
 
 // ============================================================
 // OrderKpis — Mini-Dashboard superior para métricas
@@ -19,11 +20,20 @@ interface OrderKpisProps {
 }
 
 export const OrderKpis: FC<OrderKpisProps> = ({ aggregates }) => {
-  const countToday = aggregates?.todayCount ?? 0
-  const countPending = aggregates?.pendingCount ?? 0
-  const countPreparing = aggregates?.preparingCount ?? 0
-  const countDispatched = aggregates?.dispatchedCount ?? 0
-  const billingToday = aggregates?.todayBilling ?? 0
+  // Mientras llegan (primera carga) se muestra "—" en vez de un 0 que parezca un dato.
+  const dash = '—'
+  const countToday = aggregates ? aggregates.todayCount : dash
+  const countPending = aggregates ? aggregates.pendingCount : dash
+  const countPreparing = aggregates ? aggregates.preparingCount : dash
+  const countDispatched = aggregates ? aggregates.dispatchedCount : dash
+  // Con 'orders' por http la facturacion llega por moneda (no se suman monedas distintas).
+  const billingToday = !aggregates
+    ? dash
+    : aggregates.todayBillingByCurrency
+      ? aggregates.todayBillingByCurrency.length === 0
+        ? formatCurrency(0)
+        : aggregates.todayBillingByCurrency.map(formatMoney).join(' + ')
+      : formatCurrency(aggregates.todayBilling)
 
   return (
     <div className="order-kpis">
@@ -45,7 +55,7 @@ export const OrderKpis: FC<OrderKpisProps> = ({ aggregates }) => {
       </div>
       <div className="order-kpis__card">
         <p className="order-kpis__label">Facturacion Hoy</p>
-        <p className="order-kpis__value text-success">{formatCurrency(billingToday)}</p>
+        <p className="order-kpis__value text-success">{billingToday}</p>
       </div>
     </div>
   )

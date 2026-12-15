@@ -231,7 +231,8 @@ describe('clientes', () => {
     const res = await send(app, 'post', '/clients', adminB, cliente())
     expect(res.status).toBe(422)
     expect(code(res)).toBe('invalid-price-list')
-    expect(lists.items).toEqual([])
+    // B solo tiene su propia lista ('Gremio', del test anterior): ninguna de las 3 de A.
+    expect(lists.items.map(l => l.name)).toEqual(['Gremio'])
     const c = clientSchema.parse((await send(app, 'post', '/clients', adminA, cliente({ clientName: 'Otro' }))).body)
     expect(code(await send(app, 'put', `/clients/${c.id}`, adminA, { priceListId: newId(), version: 1 }))).toBe('invalid-price-list')
   })

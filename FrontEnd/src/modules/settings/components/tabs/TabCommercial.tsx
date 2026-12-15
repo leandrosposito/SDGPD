@@ -1,102 +1,212 @@
-import type { FC } from 'react'
+import { useState, type FC, type FormEvent } from 'react'
+import { toast } from 'sonner'
+import {
+  getCommercialSettingsSnapshot,
+  saveCommercialSettings,
+} from '@/modules/settings/api/settingsPreferences.service'
 import '@/modules/settings/SettingsPage.css'
 
 export const TabCommercial: FC = () => {
+  const initial = getCommercialSettingsSnapshot()
+
+  const [quotePrefix, setQuotePrefix] = useState(initial.quotePrefix)
+  const [contractPrefix, setContractPrefix] = useState(initial.contractPrefix)
+  const [projectPrefix, setProjectPrefix] = useState(initial.projectPrefix)
+  const [opportunityPrefix, setOpportunityPrefix] = useState(initial.opportunityPrefix)
+  const [defaultPaymentTerms, setDefaultPaymentTerms] = useState(initial.defaultPaymentTerms)
+  const [defaultQuoteValidityDays, setDefaultQuoteValidityDays] = useState(
+    initial.defaultQuoteValidityDays
+  )
+  const [defaultTaxRatePercent, setDefaultTaxRatePercent] = useState(initial.defaultTaxRatePercent)
+  const [maxDiscountPercent, setMaxDiscountPercent] = useState(initial.maxDiscountPercent)
+  const [allowArs, setAllowArs] = useState(initial.allowedCurrencies.includes('ARS'))
+  const [allowUsd, setAllowUsd] = useState(initial.allowedCurrencies.includes('USD'))
+  const [defaultContractTemplate, setDefaultContractTemplate] = useState(
+    initial.defaultContractTemplate
+  )
+  const [whatsappNumber, setWhatsappNumber] = useState(initial.whatsappNumber)
+  const [whatsappTemplate, setWhatsappTemplate] = useState(initial.whatsappTemplate)
+
+  function handleSave(e: FormEvent) {
+    e.preventDefault()
+    const allowedCurrencies: Array<'ARS' | 'USD'> = []
+    if (allowArs) allowedCurrencies.push('ARS')
+    if (allowUsd) allowedCurrencies.push('USD')
+    if (allowedCurrencies.length === 0) {
+      toast.error('Debés habilitar al menos una moneda (ARS o USD).')
+      return
+    }
+    saveCommercialSettings({
+      quotePrefix,
+      contractPrefix,
+      projectPrefix,
+      opportunityPrefix,
+      defaultPaymentTerms,
+      defaultQuoteValidityDays: Math.max(1, Number(defaultQuoteValidityDays) || 15),
+      defaultTaxRatePercent: Math.max(0, Number(defaultTaxRatePercent) || 0),
+      maxDiscountPercent: Math.min(100, Math.max(0, Number(maxDiscountPercent) || 0)),
+      allowedCurrencies,
+      defaultContractTemplate,
+      whatsappNumber,
+      whatsappTemplate,
+    })
+    toast.success('Configuración comercial guardada.')
+  }
+
   return (
-    <>
-      <h3 className="settings-section-title">Políticas de Venta</h3>
+    <form onSubmit={handleSave}>
+      <h3 className="settings-section-title">Numeración Automática</h3>
       <div className="settings-form-grid">
         <div className="settings-form-group">
-          <label className="settings-label">Límite Global de Crédito ($)</label>
-          <input type="number" className="settings-input" defaultValue={500000} />
-          <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-tertiary)' }}>
-            Monto máximo permitido en cuenta corriente antes de bloquear ventas.
-          </span>
+          <label className="settings-label">Prefijo Presupuestos</label>
+          <input
+            type="text"
+            className="settings-input"
+            maxLength={6}
+            value={quotePrefix}
+            onChange={e => setQuotePrefix(e.target.value)}
+          />
         </div>
         <div className="settings-form-group">
-          <label className="settings-label">Días de Vencimiento Predeterminados</label>
-          <input type="number" className="settings-input" defaultValue={15} />
+          <label className="settings-label">Prefijo Contratos</label>
+          <input
+            type="text"
+            className="settings-input"
+            maxLength={6}
+            value={contractPrefix}
+            onChange={e => setContractPrefix(e.target.value)}
+          />
+        </div>
+        <div className="settings-form-group">
+          <label className="settings-label">Prefijo Proyectos</label>
+          <input
+            type="text"
+            className="settings-input"
+            maxLength={6}
+            value={projectPrefix}
+            onChange={e => setProjectPrefix(e.target.value)}
+          />
+        </div>
+        <div className="settings-form-group">
+          <label className="settings-label">Prefijo Oportunidades</label>
+          <input
+            type="text"
+            className="settings-input"
+            maxLength={6}
+            value={opportunityPrefix}
+            onChange={e => setOpportunityPrefix(e.target.value)}
+          />
         </div>
       </div>
 
       <div className="divider"></div>
 
-      <h3 className="settings-section-title">Listas de Precios Activas</h3>
-      <div className="settings-form-group" style={{ maxWidth: '30rem' }}>
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-2)' }}>
-          <input type="text" className="settings-input" defaultValue="Lista Base (Mostrador)" />
-          <button className="client-modal-btn client-modal-btn--outline">Editar</button>
+      <h3 className="settings-section-title">Condiciones Comerciales y Monedas</h3>
+      <div className="settings-form-grid">
+        <div className="settings-form-group" style={{ gridColumn: '1 / -1' }}>
+          <label className="settings-label">Condición de Pago por Defecto</label>
+          <input
+            type="text"
+            className="settings-input"
+            value={defaultPaymentTerms}
+            onChange={e => setDefaultPaymentTerms(e.target.value)}
+          />
         </div>
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-2)' }}>
-          <input type="text" className="settings-input" defaultValue="Lista Mayorista (-10%)" />
-          <button className="client-modal-btn client-modal-btn--outline">Editar</button>
+        <div className="settings-form-group">
+          <label className="settings-label">Validez Presupuestos (días)</label>
+          <input
+            type="number"
+            min={1}
+            className="settings-input"
+            value={defaultQuoteValidityDays}
+            onChange={e => setDefaultQuoteValidityDays(Number(e.target.value))}
+          />
         </div>
-        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-          <input type="text" className="settings-input" placeholder="Nueva lista..." />
-          <button className="client-modal-btn client-modal-btn--primary">Agregar</button>
+        <div className="settings-form-group">
+          <label className="settings-label">Impuesto por defecto (%)</label>
+          <input
+            type="number"
+            min={0}
+            max={50}
+            step="0.5"
+            className="settings-input"
+            value={defaultTaxRatePercent}
+            onChange={e => setDefaultTaxRatePercent(Number(e.target.value))}
+          />
         </div>
-      </div>
-
-      <div className="divider"></div>
-
-      <h3 className="settings-section-title">Integración WhatsApp Business</h3>
-      <div
-        style={{
-          background: 'var(--color-bg-base)',
-          padding: 'var(--space-5)',
-          borderRadius: 'var(--radius-lg)',
-          border: '0.0625rem solid var(--color-success)',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 'var(--space-3)',
-            marginBottom: 'var(--space-4)',
-          }}
-        >
-          <svg
-            width="32"
-            height="32"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="var(--color-success)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-          </svg>
-          <div>
-            <div style={{ fontWeight: 'var(--font-weight-bold)' }}>WhatsApp Vinculado</div>
-            <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>
-              +54 9 11 1234-5678
-            </div>
+        <div className="settings-form-group">
+          <label className="settings-label">Descuento máximo permitido (%)</label>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            className="settings-input"
+            value={maxDiscountPercent}
+            onChange={e => setMaxDiscountPercent(Number(e.target.value))}
+          />
+        </div>
+        <div className="settings-form-group">
+          <label className="settings-label">Monedas Permitidas</label>
+          <div style={{ display: 'flex', gap: 'var(--space-4)', paddingTop: '0.4rem' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <input
+                type="checkbox"
+                checked={allowArs}
+                onChange={e => setAllowArs(e.target.checked)}
+              />
+              ARS ($)
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <input
+                type="checkbox"
+                checked={allowUsd}
+                onChange={e => setAllowUsd(e.target.checked)}
+              />
+              USD (Dólares)
+            </label>
           </div>
-          <button
-            className="client-modal-btn client-modal-btn--outline"
-            style={{ marginLeft: 'auto' }}
-          >
-            Desvincular
-          </button>
         </div>
-
-        <div className="settings-form-group">
-          <label className="settings-label">Plantilla de Mensaje Automático (Remito)</label>
+        <div className="settings-form-group" style={{ gridColumn: '1 / -1' }}>
+          <label className="settings-label">Texto Base para Contratos / Propuestas</label>
           <textarea
             className="settings-input"
-            style={{ minHeight: '6rem' }}
-            defaultValue="Hola {cliente}, tu pedido {pedido} ya está en camino con nuestro chofer. Monto a abonar: {monto}. ¡Gracias por confiar en nosotros!"
+            style={{ minHeight: '5rem' }}
+            value={defaultContractTemplate}
+            onChange={e => setDefaultContractTemplate(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="divider"></div>
+
+      <h3 className="settings-section-title">Plantilla de Envío (WhatsApp / Enlace)</h3>
+      <div className="settings-form-grid">
+        <div className="settings-form-group">
+          <label className="settings-label">Número WhatsApp Comercial</label>
+          <input
+            type="text"
+            className="settings-input"
+            placeholder="+54 9 ..."
+            value={whatsappNumber}
+            onChange={e => setWhatsappNumber(e.target.value)}
+          />
+        </div>
+        <div className="settings-form-group" style={{ gridColumn: '1 / -1' }}>
+          <label className="settings-label">Mensaje Base al Compartir Presupuesto / Contrato</label>
+          <textarea
+            className="settings-input"
+            style={{ minHeight: '5rem' }}
+            value={whatsappTemplate}
+            onChange={e => setWhatsappTemplate(e.target.value)}
           />
         </div>
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'var(--space-4)' }}>
-        <button className="client-modal-btn client-modal-btn--primary">
-          Guardar Configuración
+        <button type="submit" className="client-modal-btn client-modal-btn--primary">
+          Guardar Configuración Comercial
         </button>
       </div>
-    </>
+    </form>
   )
 }

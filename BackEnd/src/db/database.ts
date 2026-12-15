@@ -40,20 +40,25 @@ export type ReadTx = { readonly select: TenantTx['select'] }
  */
 @Injectable()
 export class Database implements OnModuleDestroy {
-  private readonly pool: pg.Pool
-  private readonly db: Db
+  private readonly pool: pg.Pool | null
+  private readonly db: Db | null
+  private readonly config: AppConfig
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
-    this.pool = new pg.Pool({
-      connectionString: config.database.url,
-      ssl: { ca: config.database.caCert, rejectUnauthorized: true },
-      max: config.database.maxConnections,
-      connectionTimeoutMillis: 10_000,
-      idleTimeoutMillis: 30_000,
-      statement_timeout: 15_000,
-      application_name: 'sdgpd-backend',
-    })
-    this.db = drizzle(this.pool, { schema })
+    this.config = config
+    this.pool =
+      config.database.mode === 'pool'
+        ? new pg.Pool({
+            connectionString: config.database.url,
+            ...(config.database.caCert === null ? {} : { ssl: { ca: config.database.caCert, rejectUnauthorized: true } }),
+            max: config.database.maxConnections,
+            connectionTimeoutMillis: 10_000,
+            idleTimeoutMillis: 30_000,
+            statement_timeout: 15_000,
+            application_name: 'sgpi-backend',
+          })
+        : null
+    this.db = this.pool === null ? null : drizzle(this.pool, { schema })
   }
 
   /**
@@ -66,12 +71,14 @@ export class Database implements OnModuleDestroy {
     accessMode: 'read write' | 'read only' = 'read write',
   ): Promise<T> {
     const id = idSchema.parse(empresaId)
-    return this.db.transaction(
-      async tx => {
-        await tx.execute(sql`select set_config('app.empresa_id', ${id}, true)`)
-        return fn(tx)
-      },
-      { accessMode },
+    return this.#withDatabase(db =>
+      db.transaction(
+        async tx => {
+          await tx.execute(sql`select set_config('app.empresa_id', ${id}, true)`)
+          return fn(tx)
+        },
+        { accessMode },
+      ),
     )
   }
 
@@ -112,17 +119,19 @@ export class Database implements OnModuleDestroy {
    * si otra instancia tenía el lock.
    */
   async cleanupExpiredIdempotencyKeys(): Promise<number | null> {
-    return this.db.transaction(async tx => {
-      const lock = await tx.execute<{ locked: boolean; tenant: string | null }>(
-        sql`select pg_try_advisory_xact_lock(hashtext(current_schema() || ':idempotency-cleanup')) as locked,
+    return this.#withDatabase(db =>
+      db.transaction(async tx => {
+        const lock = await tx.execute<{ locked: boolean; tenant: string | null }>(
+          sql`select pg_try_advisory_xact_lock(hashtext(current_schema() || ':idempotency-cleanup')) as locked,
                    nullif(current_setting('app.empresa_id', true), '') as tenant`,
-      )
-      const row = lock.rows[0]
-      if (row?.tenant !== null) throw new Error('la limpieza de idempotencia no corre con un tenant fijado')
-      if (!row.locked) return null
-      const deleted = await tx.execute(sql`delete from ${schema.idempotencyKeys}`)
-      return deleted.rowCount ?? 0
-    })
+        )
+        const row = lock.rows[0]
+        if (row?.tenant !== null) throw new Error('la limpieza de idempotencia no corre con un tenant fijado')
+        if (!row.locked) return null
+        const deleted = await tx.execute(sql`delete from ${schema.idempotencyKeys}`)
+        return deleted.rowCount ?? 0
+      }),
+    )
   }
 
   /**
@@ -132,17 +141,19 @@ export class Database implements OnModuleDestroy {
    * instancia. Devuelve cuántos borró, o `null` si otra instancia tenía el lock.
    */
   async cleanupExpiredRefreshTokens(): Promise<number | null> {
-    return this.db.transaction(async tx => {
-      const lock = await tx.execute<{ locked: boolean; tenant: string | null }>(
-        sql`select pg_try_advisory_xact_lock(hashtext(current_schema() || ':refresh-tokens-cleanup')) as locked,
+    return this.#withDatabase(db =>
+      db.transaction(async tx => {
+        const lock = await tx.execute<{ locked: boolean; tenant: string | null }>(
+          sql`select pg_try_advisory_xact_lock(hashtext(current_schema() || ':refresh-tokens-cleanup')) as locked,
                    nullif(current_setting('app.empresa_id', true), '') as tenant`,
-      )
-      const row = lock.rows[0]
-      if (row?.tenant !== null) throw new Error('la limpieza de refresh tokens no corre con un tenant fijado')
-      if (!row.locked) return null
-      const deleted = await tx.execute(sql`delete from ${schema.refreshTokens}`)
-      return deleted.rowCount ?? 0
-    })
+        )
+        const row = lock.rows[0]
+        if (row?.tenant !== null) throw new Error('la limpieza de refresh tokens no corre con un tenant fijado')
+        if (!row.locked) return null
+        const deleted = await tx.execute(sql`delete from ${schema.refreshTokens}`)
+        return deleted.rowCount ?? 0
+      }),
+    )
   }
 
   /**
@@ -151,26 +162,53 @@ export class Database implements OnModuleDestroy {
    * users o refresh_tokens sin tenant; cualquier otra consulta sin tenant ve cero filas (RLS).
    */
   async findLoginUser(email: string): Promise<LoginUserRow | null> {
-    const result = await this.pool.query('select * from auth_find_user($1)', [email])
+    const result = await this.#query('select * from auth_find_user($1)', email)
     return result.rows.length === 0 ? null : loginUserRowSchema.parse(result.rows[0])
   }
 
   /** Refresh sin tenant: la función SECURITY DEFINER `auth_find_refresh_token` (id, empresa, usuario, familia). */
   async findRefreshToken(tokenHash: string): Promise<RefreshTokenRow | null> {
-    const result = await this.pool.query('select * from auth_find_refresh_token($1)', [tokenHash])
+    const result = await this.#query('select * from auth_find_refresh_token($1)', tokenHash)
     return result.rows.length === 0 ? null : refreshTokenRowSchema.parse(result.rows[0])
   }
 
   /** Verifica que la base contesta. No toca tablas. */
   async ping(): Promise<void> {
-    await this.pool.query('select 1')
+    await this.#query('select 1')
   }
 
   async close(): Promise<void> {
-    await this.pool.end()
+    await this.pool?.end()
   }
 
   async onModuleDestroy(): Promise<void> {
     await this.close()
+  }
+
+  async #withDatabase<T>(fn: (db: Db) => Promise<T>): Promise<T> {
+    if (this.db !== null) return fn(this.db)
+    return this.#withHyperdriveClient(client => fn(drizzle(client, { schema })))
+  }
+
+  async #withHyperdriveClient<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
+    const client = new pg.Client({
+      connectionString: this.config.database.url,
+      connectionTimeoutMillis: 10_000,
+      statement_timeout: 15_000,
+      application_name: 'sgpi-worker',
+    })
+    await client.connect()
+    try {
+      return await fn(client)
+    } finally {
+      await client.end()
+    }
+  }
+
+  #query(text: string, value?: string): Promise<pg.QueryResult> {
+    const values = value === undefined ? [] : [value]
+    return this.pool === null
+      ? this.#withHyperdriveClient(client => client.query(text, values))
+      : this.pool.query(text, values)
   }
 }

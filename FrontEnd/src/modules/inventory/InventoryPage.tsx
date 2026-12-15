@@ -26,7 +26,9 @@ import {
   createProduct,
   updateProduct,
   deleteProduct,
+  getProductById,
 } from '@/shared/api/products/products.service'
+import { isHttpService } from '@/shared/api/httpClient'
 import { fetchSuppliers } from '@/modules/suppliers/api/suppliers.service'
 import {
   productFormValuesToServiceInput,
@@ -136,6 +138,25 @@ export const InventoryPage: FC = () => {
     setIsProductModalOpen(true)
   }
 
+  // Con 'stock' por http la fila de Stock Actual no trae proveedor, precio de venta ni alicuota
+  // (StockItem solo trae lo de la fila): para editar se pide el producto completo.
+  const handleEditProduct = async (row: InventoryItem) => {
+    if (!isHttpService('stock')) {
+      handleOpenProductModal(row)
+      return
+    }
+    try {
+      const full = await getProductById(empresaId ?? '', row.id)
+      if (!full) {
+        toast.error('El producto ya no existe.')
+        return
+      }
+      handleOpenProductModal(full)
+    } catch {
+      toast.error('No se pudo cargar el producto para editarlo.')
+    }
+  }
+
   // Invalidacion por mutacion (Tanda 2.5, tabla completa en
   // DECISIONES_TECNICAS.md, actualizada en Tanda 3e): crear/editar/
   // borrar un producto invalida el catalogo de productos (useCachedQuery,
@@ -165,6 +186,10 @@ export const InventoryPage: FC = () => {
     // refleje ahi sin depender del staleTime por defecto (30s,
     // queryClient.ts) si el usuario cambia de tab antes.
     void queryClient.invalidateQueries({ queryKey: ['paged', 'getLowStockPage', empresaId] })
+    // Lotes del panel (BE-4: por sucursal; en mock, los del producto).
+    void queryClient.invalidateQueries({
+      queryKey: cachedQueryKey({ queryName: 'product-lots', empresaId }),
+    })
   }
 
   // RF-PRD-001: Alta / Modificacion de producto contra el service
@@ -212,7 +237,7 @@ export const InventoryPage: FC = () => {
           branchId={activeBranchId}
           branchName={activeBranchName}
           onOpenLots={handleOpenLotsPanel}
-          onEditProduct={handleOpenProductModal}
+          onEditProduct={handleEditProduct}
           canEdit={canEdit}
         />
       ),
@@ -259,7 +284,11 @@ export const InventoryPage: FC = () => {
     {
       id: 'adjustments',
       label: 'Ajustes de Stock',
-      content: <TabAdjustments />,
+      content: !activeBranchId ? (
+        <SkeletonTable rows={3} cols={4} />
+      ) : (
+        <TabAdjustments branchId={activeBranchId} branchName={activeBranchName} canEdit={canEdit} />
+      ),
     },
     {
       id: 'categories',
@@ -341,11 +370,14 @@ export const InventoryPage: FC = () => {
         onClose={() => setIsPurchaseEntryModalOpen(false)}
       />
 
-      <ProductLotsPanel
-        isOpen={isLotsPanelOpen}
-        onClose={() => setIsLotsPanelOpen(false)}
-        product={selectedProduct}
-      />
+      {activeBranchId && (
+        <ProductLotsPanel
+          isOpen={isLotsPanelOpen}
+          onClose={() => setIsLotsPanelOpen(false)}
+          product={selectedProduct}
+          branchId={activeBranchId}
+        />
+      )}
     </div>
   )
 }

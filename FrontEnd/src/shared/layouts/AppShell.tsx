@@ -6,6 +6,10 @@ import { LoadingState } from '@/shared/components/ui/LoadingState'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
 import './AppShell.css'
+// Estilos de formularios y botones de modal compartidos por clients, compras, inventario, suppliers,
+// settings, caja y pedidos. Antes vivian en el chunk lazy de clients (CreateClient.css) y los demas
+// modulos se veian sin estilo si no se habia visitado /clientes en la sesion.
+import '@/shared/components/ui/ModalForm.css'
 
 // ============================================================
 // AppShell — Root layout composing Sidebar + Header + Content
@@ -35,6 +39,12 @@ export const AppShell: FC<AppShellProps> = ({ onRefresh }) => {
       <Sidebar isCollapsed={isSidebarCollapsed} onToggleCollapse={handleToggleCollapse} />
 
       <div className="app-shell__main">
+        {import.meta.env.MODE === 'demo' && (
+          <div className="app-shell__demo-banner" role="note">
+            DEMO PUBLICA · Datos ficticios: no ingreses informacion real. No se conecta a servicios
+            ni bases de datos de produccion.
+          </div>
+        )}
         <Header onRefresh={onRefresh} />
         <main id="main-content" className="app-shell__content" tabIndex={-1}>
           {/* Boundary por ruta (D4, DECISIONES_TECNICAS.md): un modulo

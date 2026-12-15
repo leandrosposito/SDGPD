@@ -1,0 +1,72 @@
+.confirm-return {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-x: auto;
+}
+
+.confirm-return__help {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.confirm-return__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.confirm-return__table th,
+.confirm-return__table td {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+}
+
+.confirm-return__table input,
+.confirm-return__table select,
+.confirm-return__field textarea {
+  padding: 0.25rem 0.4rem;
+  background: var(--color-bg-base);
+  color: var(--color-text-primary);
+  border: 0.0625rem solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.confirm-return__table input[type='number'] {
+  width: 4.5rem;
+}
+
+.confirm-return__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+}
+
+.confirm-return__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 0.8rem;
+}
+
+.confirm-return__cancel,
+.confirm-return__confirm {
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+}
+
+.confirm-return__confirm {
+  background: var(--color-primary);
+  color: white;
+  border-color: transparent;
+}
+
+.confirm-return__confirm:disabled,
+.confirm-return__cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

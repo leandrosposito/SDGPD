@@ -75,6 +75,7 @@ export const users = pgTable(
     unique('users_empresa_id_id_uk').on(t.empresaId, t.id),
     unique('users_email_uk').on(t.email),
     foreignKey({ name: 'users_role_fk', columns: [t.empresaId, t.roleId], foreignColumns: [roles.empresaId, roles.id] }),
+    index('users_role_idx').on(t.empresaId, t.roleId),
     check('users_email_normalized_ck', sql`${t.email} = lower(btrim(${t.email}))`),
     check('users_password_hash_ck', sql`${t.passwordHash} like '$argon2id$%'`),
   ],
@@ -97,6 +98,7 @@ export const userBranches = pgTable(
       foreignColumns: [branches.empresaId, branches.id],
     }),
     unique('user_branches_user_branch_uk').on(t.empresaId, t.userId, t.branchId),
+    index('user_branches_branch_idx').on(t.empresaId, t.branchId),
   ],
 )
 

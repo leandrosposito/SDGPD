@@ -6,10 +6,10 @@ import { Test } from '@nestjs/testing'
 import { errorBodySchema, healthResponseSchema } from '@sdgpd/contracts'
 import request from 'supertest'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AppModule } from '../../src/app.module.ts'
 import { configureApp } from '../../src/http/api-prefix.ts'
 import { Database } from '../../src/db/database.ts'
 import { testConfig } from '../support/db.ts'
+import { testAppModule } from '../support/app-module.ts'
 
 let app: INestApplication<Server> | undefined
 
@@ -20,7 +20,7 @@ afterEach(async () => {
 
 describe('GET /health', () => {
   it('responde ok cuando la base contesta, con la forma de contracts y X-Request-Id', async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(testConfig())] }).compile()
+    const moduleRef = await Test.createTestingModule({ imports: [testAppModule(testConfig())] }).compile()
     app = moduleRef.createNestApplication<INestApplication<Server>>({ logger: false })
     configureApp(app)
     await app.init()
@@ -35,7 +35,7 @@ describe('GET /health', () => {
       ping: () => Promise.reject(new Error('connection refused')),
       onModuleDestroy: () => Promise.resolve(),
     }
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(testConfig())] })
+    const moduleRef = await Test.createTestingModule({ imports: [testAppModule(testConfig())] })
       .overrideProvider(Database)
       .useValue(down)
       .compile()

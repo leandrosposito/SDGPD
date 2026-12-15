@@ -92,7 +92,7 @@ if (orphanLines.length > 0) console.log(`     huerfanas: ${orphanLines.join(', '
 // D1 adversarial: services reales.
 // ------------------------------------------------------------
 const { createOrder } = await import('../../src/modules/orders/api/orders.service.ts');
-const { getClientById, updateClient, fetchClientsCatalog } = await import('../../src/modules/clients/api/clients.service.ts');
+const { getClientById, updateClient, searchClients } = await import('../../src/modules/clients/api/clients.service.ts');
 const { asClientId } = await import('../../src/shared/types/ids.types.ts');
 
 const EMPRESA = 'company-001';
@@ -138,8 +138,17 @@ check('updateClient persiste isActive=false', (await getClientById(EMPRESA, targ
 const rejected = await createOrder(EMPRESA, orderInput(target));
 check(`cliente dado de baja ${target.id}: reason inactive-client`, rejected.success === false && rejected.reason === 'inactive-client');
 
-const catalog = await fetchClientsCatalog(EMPRESA);
-check('fetchClientsCatalog SIGUE devolviendo al inactivo (OrderDetailPanel lo necesita, ADR-015 punto 1)', catalog.some((c) => c.id === target.id && c.isActive === false));
+// PENDIENTES 25: antes esto se comprobaba con fetchClientsCatalog (catalogo entero, ya borrado).
+// Ahora el mismo invariante (ADR-015 punto 1) se ejercita con los dos caminos acotados:
+// - getClientById (lo que usa OrderDetailPanel) SIGUE resolviendo al inactivo;
+// - searchClients sin filtro lo devuelve y con isActive:true (el selector del alta) lo excluye.
+const byId = await getClientById(EMPRESA, target.id);
+check('getClientById SIGUE devolviendo al inactivo (OrderDetailPanel lo necesita, ADR-015 punto 1)', byId !== null && byId.isActive === false);
+const searchTerm = target.clientName;
+const searchAll = await searchClients(EMPRESA, { q: searchTerm, limit: 50 });
+check('searchClients sin filtro de estado incluye al inactivo', searchAll.some((c) => c.id === target.id && c.isActive === false));
+const searchActive = await searchClients(EMPRESA, { q: searchTerm, isActive: true, limit: 50 });
+check('searchClients({ isActive: true }) (selector del alta) excluye al inactivo', !searchActive.some((c) => c.id === target.id));
 
 await updateClient(EMPRESA, target.id, { ...formInput, isActive: true });
 const reactivated = await createOrder(EMPRESA, orderInput(target));

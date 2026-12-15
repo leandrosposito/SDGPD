@@ -1,5 +1,6 @@
 import type {
   InventoryItem,
+  ProductLot,
   ProductStock,
   StockedInventoryItem,
 } from '@/shared/types/inventory.types'
@@ -17,6 +18,7 @@ import {
   type Product as ProductWire,
 } from '@sdgpd/contracts'
 import { httpClient, isHttpService } from '@/shared/api/httpClient'
+import { getOpenReplenishmentRequestId } from '@/shared/api/replenishment/replenishment.service'
 import { moneyFromWire, moneyToWire } from '@/shared/utils/money'
 import { ApiError } from '@/shared/api/ApiError'
 import type {
@@ -38,6 +40,12 @@ import {
   type ProductFormInput,
 } from './mapper'
 import { mergeProductUpdate } from './productUpdate'
+import {
+  getAllStockFromWire,
+  getStockItemFromWire,
+  getStockLotsFromWire,
+  getStockPageFromWire,
+} from '@/shared/api/stock/stock.http'
 import type {
   StockedProductSortField,
   StockedProductsQueryFilters,
@@ -110,7 +118,7 @@ let productsDTOStore: ProductDTO[] = INVENTORY_MOCK_DATA.items.map(productToDTO)
 // mutadores todavía (movimientos/ajustes de stock quedan fuera de
 // alcance de esta tanda, ver RELEVAMIENTO_INVENTORY.md) — `const`,
 // nunca reasignada, igual que en el archivo que reemplaza.
-const stockDTOStore: ProductStockDTO[] = PRODUCT_STOCK_MOCK_DATA.map(productStockToDTO)
+let stockDTOStore: ProductStockDTO[] = PRODUCT_STOCK_MOCK_DATA.map(productStockToDTO)
 
 // ------------------------------------------------------------
 // BE-3: con 'products' en VITE_HTTP_SERVICES el wire es el de
@@ -270,6 +278,127 @@ export async function searchProducts(
         .slice(0, limit)
         .map(productFromDTO),
   })
+}
+
+// ADR-016 (punto 3): lookup ACOTADO del estado de un producto, para las operaciones del
+// "servidor" mock que antes bajaban el catalogo entero con fetchProducts (createOrder,
+// createPurchaseOrder, generatePurchaseOrderFromSuggestion, sugerencias de reposicion).
+// - Mock: lee productsDTOStore directo, sin httpClient. Es como el JOIN que haria la base dentro
+//   del mismo request: no suma latencia simulada ni VITE_MOCK_FAILURE_RATE al request que lo llama.
+// - Http: un request por id / por sku, acotado por la cantidad pedida (tope MAX_STATUS_LOOKUP).
+// Un id o sku que no existe simplemente no aparece en el Map (el llamador decide: 'product-not-found').
+export type ProductStatusLookup = Map<string, 'active' | 'inactive'>
+
+const MAX_STATUS_LOOKUP = 200
+
+function assertLookupSize(count: number): void {
+  if (count > MAX_STATUS_LOOKUP) {
+    throw new Error(`products: el lookup de estado admite hasta ${MAX_STATUS_LOOKUP} claves.`)
+  }
+}
+
+// ids -> estado.
+// `_empresaId`: el store mock es de una sola empresa y por http el tenant sale de la sesion
+// (ADR-BE-002); se mantiene en la firma por simetria con el resto del service.
+export async function getProductStatusByIds(
+  _empresaId: string,
+  ids: readonly string[],
+  signal?: AbortSignal
+): Promise<ProductStatusLookup> {
+  const unique = [...new Set(ids)]
+  const result: ProductStatusLookup = new Map()
+  if (unique.length === 0) return result
+  if (isHttpService('products')) {
+    assertLookupSize(unique.length)
+    await Promise.all(
+      unique.map(async id => {
+        try {
+          const raw = await httpClient.request<unknown>({
+            method: 'GET',
+            path: `products/${encodeURIComponent(id)}`,
+            service: 'products',
+            signal,
+            mock: NO_MOCK,
+          })
+          result.set(id, productSchema.parse(raw).status)
+        } catch (error) {
+          // 404 (no existe) y 400 (id con formato invalido, p. ej. un id del mock): "no existe".
+          // Cualquier otra falla (red, 5xx, cancelacion) se propaga: no es una respuesta.
+          if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return
+          throw error
+        }
+      })
+    )
+    return result
+  }
+  const wanted = new Set(unique)
+  for (const p of productsDTOStore) if (wanted.has(p.id)) result.set(p.id, p.estado)
+  return result
+}
+
+// sku -> estado (OrderItem solo guarda sku, no productId: ver order.types.ts).
+export async function getProductStatusBySkus(
+  empresaId: string,
+  skus: readonly string[],
+  signal?: AbortSignal
+): Promise<ProductStatusLookup> {
+  const unique = [...new Set(skus)]
+  const result: ProductStatusLookup = new Map()
+  if (unique.length === 0) return result
+  if (isHttpService('products')) {
+    assertLookupSize(unique.length)
+    await Promise.all(
+      unique.map(async sku => {
+        const found = await searchProducts(empresaId, { q: sku, limit: MAX_SEARCH_LIMIT }, signal)
+        const exact = found.find(p => p.sku.toLowerCase() === sku.toLowerCase())
+        if (exact) result.set(sku, exact.status)
+      })
+    )
+    return result
+  }
+  const wanted = new Set(unique)
+  for (const p of productsDTOStore) if (wanted.has(p.sku)) result.set(p.sku, p.estado)
+  return result
+}
+
+// Un producto completo por id (la fila de Stock Actual con 'stock' por http no trae proveedor, precio
+// de venta ni alicuota: para editar se pide el registro entero). undefined si no existe.
+export async function getProductById(
+  _empresaId: string,
+  id: string,
+  signal?: AbortSignal
+): Promise<InventoryItem | undefined> {
+  if (isHttpService('products')) {
+    try {
+      const raw = await httpClient.request<unknown>({
+        method: 'GET',
+        path: `products/${encodeURIComponent(id)}`,
+        service: 'products',
+        signal,
+        mock: NO_MOCK,
+      })
+      return productFromWire(productSchema.parse(raw))
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 404 || error.status === 400))
+        return undefined
+      throw error
+    }
+  }
+  const record = productsDTOStore.find(p => p.id === id)
+  return record ? productFromDTO(record) : undefined
+}
+
+// Lotes de un producto en una sucursal. Con 'stock' por http salen de GET /stock/lots (por
+// sucursal, cierra PENDIENTES #9); en mock son los lotes embebidos del producto, iguales en
+// todas las sucursales (el comportamiento de siempre).
+export async function getProductLots(
+  _empresaId: string,
+  product: InventoryItem,
+  branchId: Branch['id'],
+  signal?: AbortSignal
+): Promise<ProductLot[]> {
+  if (isHttpService('stock')) return getStockLotsFromWire(branchId, product.id, signal)
+  return product.lots ?? []
 }
 
 export async function createProduct(
@@ -432,6 +561,35 @@ export async function deleteProduct(
 // useSessionStore acá, mismo criterio que deliveries.service.ts#D4).
 // ============================================================
 
+// Solo mock (BE-4, ajustes de stock): aplica un ajuste al registro de stock de una sucursal. Con
+// 'stock' por http el servidor hace esto (POST /stock/adjustments). Devuelve el antes y el despues,
+// o el motivo por el que no se pudo. No registra el movimiento en el kardex del mock.
+export function applyMockStockAdjustment(
+  branchId: string,
+  productId: string,
+  mode: 'increase' | 'decrease' | 'set',
+  quantity: number
+):
+  | { ok: true; before: number; after: number }
+  | { ok: false; reason: 'invalid-product' | 'negative-stock' | 'adjustment-no-change' } {
+  if (!productsDTOStore.some(p => p.id === productId)) return { ok: false, reason: 'invalid-product' }
+  const record = stockDTOStore.find(s => s.producto_id === productId && s.sucursal_id === branchId)
+  const before = record?.stock ?? 0
+  const after =
+    mode === 'increase' ? before + quantity : mode === 'decrease' ? before - quantity : quantity
+  if (after < 0) return { ok: false, reason: 'negative-stock' }
+  if (after === before) return { ok: false, reason: 'adjustment-no-change' }
+  if (record) {
+    stockDTOStore = stockDTOStore.map(s => (s === record ? { ...s, stock: after } : s))
+  } else {
+    stockDTOStore = [
+      ...stockDTOStore,
+      { producto_id: productId, sucursal_id: branchId, stock: after, stock_minimo: 0 },
+    ]
+  }
+  return { ok: true, before, after }
+}
+
 // Lectura puntual del registro de stock de un producto en una sucursal.
 // undefined si el producto no está dado de alta en esa sucursal (E5):
 // no es un error, es un estado válido.
@@ -439,9 +597,15 @@ export async function getStockForBranch(
   empresaId: string,
   productId: InventoryItem['id'],
   branchId: Branch['id'],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  // Solo con 'stock' por http: GET /stock no filtra por productId, se busca por SKU.
+  sku?: string
 ): Promise<ProductStock | undefined> {
-  // BE-3: el backend todavia no tiene stock (BE-4): sin registro = undefined (E5).
+  // Con 'products' por http y 'stock' en mock, el id del producto no existe en el store de stock:
+  // sin registro = undefined (E5).
+  if (isHttpService('stock')) {
+    return sku ? getStockItemFromWire(branchId, productId, sku, signal) : undefined
+  }
   if (isHttpService('products')) return undefined
   return httpClient.request<ProductStock | undefined>({
     method: 'GET',
@@ -613,6 +777,10 @@ export async function getStockedProductsPage(
   query: PageQuery<StockedProductsQueryFilters, StockedProductSortField>,
   signal?: AbortSignal
 ): Promise<PageResult<StockedInventoryItem, StockAggregates>> {
+  if (isHttpService('stock')) {
+    // BE-4: saldo real por sucursal (GET /stock) con los agregados del servidor.
+    return getStockPageFromWire(query, false, signal)
+  }
   if (isHttpService('products')) {
     // BE-3: catalogo real del backend, sin stock (BE-4): todo producto va con stock 0 y minimo 0
     // (E5), asi que "Sin Stock" cuenta todo lo filtrado y "Stock Bajo" nada (sin registro no hay
@@ -689,6 +857,8 @@ export async function exportStockedProducts(
   filters: StockedProductsQueryFilters,
   sort?: { field: StockedProductSortField; direction: 'asc' | 'desc' }
 ): Promise<ExportResult<StockedInventoryItem>> {
+  // BE-4 (C3: el export por job es BE-10): se arma en el cliente recorriendo las paginas de /stock.
+  if (isHttpService('stock')) return getAllStockFromWire(filters, false, sort)
   if (isHttpService('products')) {
     const { items, truncated } = await fetchAllProductsFromWire(filters.search, sort)
     return { items: items.map(i => toUnstockedItem(i, filters.branchId)), truncated }
@@ -772,6 +942,16 @@ export async function getLowStockPage(
 ): Promise<PageResult<StockedInventoryItem>> {
   // BE-3: sin stock en el backend (BE-4) ningun producto tiene minimo definido, asi que ninguno
   // esta "bajo minimo" (E5): el listado queda vacio, igual que en el mock para un producto sin registro.
+  if (isHttpService('stock')) {
+    // BE-4: GET /stock?lowStockOnly=true (available <= minStock y minStock > 0).
+    const result = await getStockPageFromWire(query, true, signal)
+    return {
+      items: result.items,
+      total: result.total,
+      page: result.page,
+      pageSize: result.pageSize,
+    }
+  }
   if (isHttpService('products')) {
     return { items: [], total: 0, page: 1, pageSize: query.pageSize }
   }
@@ -809,7 +989,12 @@ export async function getLowStockPage(
   })
 
   return {
-    items: pageDTO.data.map(stockedProductFromDTO),
+    // Mock: la solicitud abierta (replenishment.service) marca la fila, igual que
+    // `openReplenishmentRequestId` del contrato.
+    items: pageDTO.data.map(dto => ({
+      ...stockedProductFromDTO(dto),
+      openReplenishmentRequestId: getOpenReplenishmentRequestId(dto.sucursal_id, dto.producto_id),
+    })),
     total: pageDTO.meta.total,
     page: pageDTO.meta.page,
     pageSize: pageDTO.meta.page_size,
@@ -822,6 +1007,7 @@ export async function exportLowStock(
   filters: LowStockQueryFilters,
   sort?: { field: LowStockSortField; direction: 'asc' | 'desc' }
 ): Promise<ExportResult<StockedInventoryItem>> {
+  if (isHttpService('stock')) return getAllStockFromWire(filters, true, sort)
   if (isHttpService('products')) return { items: [], truncated: false }
   return httpClient.request<ExportResult<StockedInventoryItem>>({
     method: 'GET',

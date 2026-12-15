@@ -20,7 +20,7 @@
   left: 0;
   right: 0;
   height: 0.1875rem;
-  background: linear-gradient(90deg, var(--color-accent) 0%, var(--color-secondary) 100%);
+  background: var(--gradient-brand);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   opacity: 0;
   transition: opacity var(--transition-normal);

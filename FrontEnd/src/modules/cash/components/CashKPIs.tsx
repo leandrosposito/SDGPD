@@ -1,85 +1,69 @@
 import { type FC } from 'react'
 import type { CashAggregates } from '../api/cash.service'
+import { formatCashAmount } from '../api/cashCalculations'
+import { getCashCategoryDisplay } from '../cashCategoryLabels'
 import '../CashPage.css'
-import { formatCurrency } from '@/shared/utils/format'
-
-// ============================================================
-// CashKPIs — Tanda 3b: recibe `aggregates`, ya calculados server-side
-// (P3, DECISIONES_TECNICAS.md) — antes de esta tanda, `CashPage.tsx`
-// mantenía saldos/totales a mano sobre `cashData`, sumando
-// incrementalmente en cada alta. Puede venir `undefined` mientras
-// `usePagedQuery` todavía no resolvió la primera carga.
-// ============================================================
 
 interface CashKPIsProps {
   aggregates: CashAggregates | undefined
 }
 
 export const CashKPIs: FC<CashKPIsProps> = ({ aggregates }) => {
-  const initialBalance = aggregates?.initialBalance ?? 0
-  const totalIncome = aggregates?.totalIncome ?? 0
-  const totalExpense = aggregates?.totalExpense ?? 0
-  const currentBalance = aggregates?.currentBalance ?? 0
+  const ars = aggregates?.byCurrency.ARS ?? {
+    currency: 'ARS' as const,
+    initialBalance: aggregates?.initialBalance ?? 0,
+    totalIncome: aggregates?.totalIncome ?? 0,
+    totalExpense: aggregates?.totalExpense ?? 0,
+    currentBalance: aggregates?.currentBalance ?? 0,
+  }
+  const usd = aggregates?.byCurrency.USD ?? {
+    currency: 'USD' as const,
+    initialBalance: 0,
+    totalIncome: 0,
+    totalExpense: 0,
+    currentBalance: 0,
+  }
   const expenseAnalysis = aggregates?.expenseAnalysis
 
   return (
     <div className="cash-kpis">
-      <div className="cash-kpi-card">
-        <span className="cash-kpi-card__label">Saldo Inicial</span>
-        <span className="cash-kpi-card__value text-secondary">
-          {formatCurrency(initialBalance)}
+      <div className="cash-kpi-card cash-kpi-card--highlight">
+        <span className="cash-kpi-card__label">Saldo ARS</span>
+        <span className="cash-kpi-card__value">{formatCashAmount(ars.currentBalance, 'ARS')}</span>
+        <span style={{ fontSize: '0.7rem', color: 'var(--color-text-tertiary)' }}>
+          +{formatCashAmount(ars.totalIncome, 'ARS')} / -{formatCashAmount(ars.totalExpense, 'ARS')}
+        </span>
+      </div>
+
+      <div className="cash-kpi-card cash-kpi-card--highlight">
+        <span className="cash-kpi-card__label">Saldo USD</span>
+        <span className="cash-kpi-card__value">{formatCashAmount(usd.currentBalance, 'USD')}</span>
+        <span style={{ fontSize: '0.7rem', color: 'var(--color-text-tertiary)' }}>
+          +{formatCashAmount(usd.totalIncome, 'USD')} / -{formatCashAmount(usd.totalExpense, 'USD')}
         </span>
       </div>
 
       <div className="cash-kpi-card">
-        <span className="cash-kpi-card__label">Ingresos</span>
-        <span className="cash-kpi-card__value text-success">+{formatCurrency(totalIncome)}</span>
+        <span className="cash-kpi-card__label">Ingresos ARS</span>
+        <span className="cash-kpi-card__value text-success">
+          +{formatCashAmount(ars.totalIncome, 'ARS')}
+        </span>
       </div>
 
       <div className="cash-kpi-card">
-        <span className="cash-kpi-card__label">Egresos</span>
-        <span className="cash-kpi-card__value text-danger">-{formatCurrency(totalExpense)}</span>
-      </div>
-
-      <div className="cash-kpi-card cash-kpi-card--highlight">
-        <span className="cash-kpi-card__label">Saldo Actual</span>
-        <span className="cash-kpi-card__value">{formatCurrency(currentBalance)}</span>
+        <span className="cash-kpi-card__label">Egresos ARS</span>
+        <span className="cash-kpi-card__value text-danger">
+          -{formatCashAmount(ars.totalExpense, 'ARS')}
+        </span>
       </div>
 
       {expenseAnalysis && (
         <div className="cash-expense-widget">
           <div className="cash-expense-widget__header">
-            <span className="cash-expense-widget__title">Analisis de Gastos</span>
+            <span className="cash-expense-widget__title">Análisis de Gastos</span>
             <div
               className={`cash-expense-widget__trend ${expenseAnalysis.isNegativeTrend ? 'text-danger' : 'text-success'}`}
             >
-              {expenseAnalysis.isNegativeTrend ? (
-                <svg
-                  viewBox="0 0 24 24"
-                  width="14"
-                  height="14"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M12 19V5M5 12l7-7 7 7" />
-                </svg>
-              ) : (
-                <svg
-                  viewBox="0 0 24 24"
-                  width="14"
-                  height="14"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M12 5v14M19 12l-7 7-7-7" />
-                </svg>
-              )}
               <span className="cash-expense-widget__trend-text">
                 +{expenseAnalysis.trendPercentage}% {expenseAnalysis.trendLabel}
               </span>
@@ -87,22 +71,30 @@ export const CashKPIs: FC<CashKPIsProps> = ({ aggregates }) => {
           </div>
 
           <div className="cash-expense-widget__list">
-            {expenseAnalysis.topCategories.map(cat => (
-              <div key={cat.category} className="cash-expense-widget__item">
-                <div className="cash-expense-widget__item-info">
-                  <span className="cash-expense-widget__item-name">{cat.category}</span>
-                  <span className="cash-expense-widget__item-amount">
-                    {formatCurrency(cat.amount)}
-                  </span>
+            {expenseAnalysis.topCategories.length === 0 ? (
+              <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-tertiary)' }}>
+                Sin egresos registrados.
+              </span>
+            ) : (
+              expenseAnalysis.topCategories.map(cat => (
+                <div key={cat.category} className="cash-expense-widget__item">
+                  <div className="cash-expense-widget__item-info">
+                    <span className="cash-expense-widget__item-name">
+                      {getCashCategoryDisplay(cat.category).label}
+                    </span>
+                    <span className="cash-expense-widget__item-amount">
+                      {formatCashAmount(cat.amount, 'ARS')}
+                    </span>
+                  </div>
+                  <div className="cash-expense-widget__bar-bg">
+                    <div
+                      className="cash-expense-widget__bar-fill"
+                      style={{ width: `${cat.percentage}%` }}
+                    ></div>
+                  </div>
                 </div>
-                <div className="cash-expense-widget__bar-bg">
-                  <div
-                    className="cash-expense-widget__bar-fill"
-                    style={{ width: `${cat.percentage}%` }}
-                  ></div>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       )}

@@ -258,48 +258,48 @@ Este código está en producción y nunca se ejercitó (`PENDIENTES.md` #5, seve
 
 | Punto | Resultado | Fecha | Notas |
 |---|---|---|---|
-| P-01 | No ejecutado | | |
-| P-02 | No ejecutado | | |
-| P-03 | No ejecutado | | |
-| P-04 | No ejecutado | | |
-| P-05 | No ejecutado | | |
-| P-06 | No ejecutado | | |
-| P-07 | No ejecutado | | |
-| P-08 | No ejecutado | | |
-| P-09 | No ejecutado | | |
-| P-10 | No ejecutado | | |
-| P-11 | No ejecutado | | |
-| P-12 | No ejecutado | | |
-| P-13 | No ejecutado | | |
-| P-14 | No ejecutado | | |
-| P-15 | No ejecutado | | |
-| P-16 | No ejecutado | | |
-| P-17 | No ejecutado | | |
-| P-18 | No ejecutado | | |
-| P-19 | No ejecutado | | |
-| P-20 | No ejecutado | | |
-| P-21 | No ejecutado | | |
-| P-22 | No ejecutado | | |
-| P-23 | No ejecutado | | |
-| P-24 | No ejecutado | | |
-| P-25 | No ejecutado | | |
-| P-26 | No ejecutado | | |
-| P-27 | No ejecutado | | |
-| P-28 | No ejecutado | | |
-| P-29 | No ejecutado | | |
-| P-30 | No ejecutado | | |
-| P-31 | No ejecutado | | |
-| P-32 | No ejecutado | | |
-| P-33 | No ejecutado | | |
-| P-34 | No ejecutado | | |
-| P-35 | No ejecutado | | |
-| P-36 | No ejecutado | | |
-| P-37 | No ejecutado | | |
-| P-38 | No ejecutado | | |
-| P-39 | No ejecutado | | |
-| P-40 | No ejecutado | | |
-| P-41 | No ejecutado | | |
-| P-42 | No ejecutado | | |
+| P-01 | OK parcial (2026-11-25, Chrome contra `vite` con mock (sin `VITE_HTTP_SERVICES`)) | Borrador guardado, toast y detalle correctos; "Emitir" no se probó. | Encontró 2 bugs de CSS, corregidos (ver `REGISTRO_VERIFICACION_2026-11-25.md`). |
+| P-02 | OK parcial (2026-11-25, Chrome contra `vite` con mock (sin `VITE_HTTP_SERVICES`)) | Borrador a Enviada con toast y estado actualizado sin F5; "Marcar como Recibida" y la tab Pendientes no se probaron. | |
+| P-03 | OK (2026-11-25, Chrome contra `vite` con mock (sin `VITE_HTTP_SERVICES`)) | Sin proveedor válido: toast de error con el motivo y no se crea nada. Con proveedor: toast "Se creó la orden … (borrador)" y botón "Ver en Compras". | Cubre también el lookup nuevo `getProductStatusByIds`. |
+| P-04 | OK (2026-11-25, Chrome contra `vite` con mock (sin `VITE_HTTP_SERVICES`)) | Historial y Deuda de Las Marías lista sus OC con estado y monto. | |
+| P-05 | OK parcial (2026-11-25, mock) | (a) Proveedores > Nueva OC abre /compras con el proveedor preseleccionado y la URL queda en /compras sin parámetros. (b) desde Bajo Stock no se probó. | |
+| P-06 | OK | 2026-11-25, Chrome + vite, mock | Con `?producto=inv-001&sucursal=sucursal-invalida` y con `?oc_branch=cualquier-cosa`: pantalla normal, listado sin filtro, `console.warn` por el valor inválido. El warning de `oc_branch` sale 4 veces (se repite por render). |
+| P-07 | OK | 2026-11-25, Chrome + vite, mock | Fallback con ícono, "Ocurrio un error al mostrar esta pantalla.", Reintentar y Volver al inicio. El `throw` se puso solo en el worktree. |
+| P-08 | OK | 2026-11-25, Chrome + vite, mock | Sidebar y Header responden; Inventario se ve normal con el error puesto. |
+| P-09 | OK | 2026-11-25, Chrome + vite, mock | Con texto tipeado en el buscador del Header, "Reintentar" vuelve a mostrar el fallback y el texto sigue ahí (sin recarga). |
+| P-10 | OK | 2026-11-25, Chrome + vite, mock | (1) Inventario normal y Pedidos vuelve al fallback. (2) Sin el `throw`, Inventario y Pedidos sin F5 muestran la tabla normal. `git checkout` del archivo en el worktree: diff vacío. |
+| P-11 | OK parcial | 2026-11-25, Chrome + vite, mock | `console.error` con prefijo `[SDGPD]` visto; el contenido del objeto (`message`, `stack`, `componentStack`, `timestamp`) no es legible con la herramienta de consola (muestra `Object`). |
+| P-12 | OK | 2026-11-25, Chrome + vite, mock | Escenario B: spinner "Cargando proveedores..." durante la carga. |
+| P-13 | OK parcial | 2026-11-25, Chrome + vite, mock | Escenario C: "No se pudo cargar el listado de proveedores." con "Reintentar". Al reiniciar el servidor con la tasa en 0 el listado se recuperó solo (3 filas) sin recargar la pestaña (marcador de `window` intacto); el click en "Reintentar" no se llegó a probar porque ya no estaba el error. |
+| P-14 | OK parcial | 2026-11-25, Chrome + vite, mock | Escenario C: por cada request `start` → 2 `retry` → `error` (req-1 y req-2, mismo N, ningún tercer retry). Los valores de `afterMs`/`causeCode` no se leyeron (la consola muestra `Object`). |
+| P-15 | OK | 2026-11-25, Chrome + vite, mock | Escenario D con teclas espaciadas: `req-4 cancelled`, `req-5 cancelled` y solo `req-6 resolved`. Con tipeo rápido el debounce (300 ms) deja un solo request. |
+| P-16 | OK | 2026-11-25, Chrome + vite, mock | Buscador de clientes con chip (nombre + CUIT), "Cambiar" conserva el resto, "Confirmar Pedido" deshabilitado sin cliente, pedido nuevo PED-000392 en Pendiente con toast. Dos pruebas fallidas iniciales eran un click mío sobre un layout desplazado por la alerta de cliente excedido, no un bug. |
+| P-17 | OK | 2026-11-25, Chrome + vite, mock | Con "Kiosco El Paso (Excedido)" aparece la alerta roja "Cliente Excedido"; con "Almacen" no. |
+| P-18 | OK | 2026-11-25, Chrome + vite, mock | PED-000392 sigue en la tabla después de ir a Dashboard y volver, sin F5. |
+| P-19 | OK con 2 bugs corregidos | 2026-11-25, Chrome + vite, mock | Hora precargada en 24 h. Se encontraron y corrigieron: el ingreso se guardaba con categoría `gasto` (el select mostraba "Cobro a Cliente" pero el state era otro) y "Guardar y Cargar Otro" cerraba el modal. Verificado después: categoría "COBRO A CLIENTE", modal abierto y limpio. |
+| P-20 | OK | 2026-11-25, Chrome + vite, mock | El movimiento y el Saldo Actual siguen tras Dashboard y vuelta a Caja. |
+| P-21 | OK con 1 bug corregido | 2026-11-25, Chrome + vite, mock | Saldo inicial $50.000; ingresos $180.000 y egresos $60.000 = suma de las filas; saldo $170.000. "Análisis de Gastos" mostraba los códigos crudos (supplier, advance, expense): ahora muestra Proveedor, Anticipo, Gasto. |
+| P-22 | OK parcial (regla distinta) | 2026-11-25, Chrome + vite, mock | Un pedido nuevo avanza a Preparando con "Pasar a Preparando" y ahí se detiene (el resto del circuito lo mueven las entregas, ADR-010). El checklist de la secuencia manual completa está desactualizado. "Cancelar" sigue visible en Preparando sin entregas; no se probó en Entregado/Facturado. |
+| P-23 | OK | 2026-11-25, Chrome + vite, mock | 6 pedidos; "esquina" deja 2; Preparando → PED-00390, Facturado → Despensa Los Pinos, Cancelado → Maxikiosco Norte; los KPI no cambian con Estado y sí con búsqueda, vendedor y forma de pago. |
+| P-24 | OK | 2026-11-25, Chrome + vite, mock | Entrega del-001: badge En Ruta, toast y contadores actualizados. |
+| P-25 | OK parcial | 2026-11-25, Chrome + vite, mock | del-006 con valores por defecto: Finalizada, toast, "Efectivo en la calle" baja. No se abrió el pedido asociado para ver el estado de cumplimiento. |
+| P-26 | OK con 1 bug corregido | 2026-11-25, Chrome + vite, mock | Entrega parcial (40 entregar / 8 rechazar) con motivo: el botón exige evidencia ("Este rechazo exige evidencia adjunta"). Se subieron 2 PNG (check verde) y un `.txt` (rechazado: "no es un formato aceptado"). Quedó Finalizada. La lista de archivos adjuntos era ilegible (fondo claro con texto claro): faltaba el token `--bg-subtle`, corregido. No se probaron el reintento de un archivo en rojo, el límite de 10 MB ni la cantidad en el pedido. |
+| P-27 | OK | 2026-11-25, Chrome + vite, mock | Sin motivo: "El motivo de la reprogramación es obligatorio." Con motivo (dropdown del catálogo) y fecha: toast "vuelve a estado Creada" y la entrega sale del filtro de hoy. |
+| P-28 | OK parcial | 2026-11-25, Chrome + vite, mock | Historial de del-008: transiciones con quién y cuándo y sección Remitos (3 líneas, 2 evidencias). Una Finalizada solo tiene el botón de historial. No se miró una entrega reprogramada. |
+| P-29 | OK parcial | 2026-11-25, Chrome + vite, mock | En primer plano hay un refetch cada ~30 s con los mismos filtros (req-3 a las 15:58:23, req-4 a las 15:58:56). El segundo plano (sin refetch) no se probó. |
+| P-30 | OK | 2026-11-25, Chrome + vite, mock | Movimientos: Centro 3 filas, Norte 3 y Sur 2, conjuntos disjuntos (leyenda "Mostrando movimientos de …"). Historial: Centro, Norte y Sur distintos también. |
+| P-31 | No ejecutado | 2026-11-25, Chrome + vite, mock | No hay forma de ver un frame de datos viejos con capturas; queda para verificación manual. |
+| P-32 | OK parcial | 2026-11-25, Chrome + vite, mock | Proveedores: mismas filas al cambiar de sucursal y sin recarga. Pedidos y Caja no se re-probaron. |
+| P-33 | OK parcial | 2026-11-25, Chrome + vite, mock | Se vieron `q`, `status`, `tab` y `branch` en la URL y que se leen al abrirla. No se recorrieron los 15 listados. |
+| P-34 | OK parcial | 2026-11-25, Chrome + vite, mock | Con 3 sucursales el selector abre y cambia. Los casos de 1 y 0 sucursales (editar el mock de sesión) no se probaron. |
+| P-35 | OK | 2026-11-25, Chrome + vite, mock | "arcor" deja 1 fila y el filtro de rubro Golosinas deja 1. |
+| P-36 | OK con 1 bug corregido | 2026-11-25, Chrome + vite, mock | Directorio: pagina (25 de 30), búsqueda por nombre, zona Norte (9), estado Al día 6 + Con Deuda 24 = 30. Alta (CUIT 20-12345678-6, AFIP simulado) con toast; aparece en el Directorio. Bug: la búsqueda por CUIT con guiones no encontraba un CUIT guardado sin guiones; ahora compara solo dígitos. No se probó la edición ni la persistencia (el cliente nuevo se perdió con un F5, que resetea el mock). |
+| P-37 | OK parcial | 2026-11-25, Chrome + vite, mock | Cuentas Corrientes y Morosos cargan; el cliente nuevo no aparece en Morosos. No se llegó a verificar su fila en Cuentas Corrientes con saldo $0 (un F5 reseteó el mock). |
+| P-38 | OK parcial | 2026-11-25, Chrome + vite, mock | 5 usuarios paginados; Historial de Cobros con 3 facturas de la más nueva a la más vieja; Auditoría con 4 entradas. La matriz de permisos ya NO persiste con solo marcar (desde BE-1b requiere "Guardar"; al volver el toggle se perdió): el checklist original está desactualizado. Los botones decorativos no se probaron. |
+| P-39 | OK parcial | 2026-11-25, Chrome + vite, mock | Proveedores con un filtro que deja la lista vacía: progreso "Preparando... 0%" y toast "No hay datos para exportar con los filtros actuales." (CSV y xlsx). No se descargó ningún archivo ni se probaron los otros 6 listados. |
+| P-40 | OK | 2026-11-25, Chrome + vite, mock | Badge 7; panel con 5 alertas; "Cargar más" suma 5 por vez hasta agotar (15 en total) y desaparece; marcar una baja el badge a 6; Escape cierra y al reabrir arranca de las 5 primeras. Algunos títulos se repiten porque son alertas distintas. |
+| P-41 | OK | 2026-11-25, Chrome + vite, mock | 4 tarjetas, nota de reconciliación con una sucursal, `?branch=all` con los 6 pedidos y sin nota, "Seguir sucursal activa" saca el parámetro, la tarjeta lleva a `/pedidos?status=pending` con 1 fila y el filtro Pendiente. "Pedidos recientes" del Dashboard usa otro dataset (PED-00377 a 00384) que el de Pedidos (PED-00386 a 00391): inconsistencia preexistente del mock. |
+| P-42 | OK parcial | 2026-11-25, Chrome + vite, mock | Refrescaron sin F5: alta de pedido, OC y su cambio de estado, movimiento de caja, entregas, alta de cliente. No se verificó que cada una invalide todos los listados dependientes. |
 
 ## Mapa de trazabilidad: punto original → punto unificado
 

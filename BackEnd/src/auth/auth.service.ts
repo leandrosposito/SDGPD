@@ -1,9 +1,9 @@
-import { Injectable } from '@nestjs/common'
+import { Inject, Injectable } from '@nestjs/common'
 import type { AccessTokenResponse, LoginRequest, LoginResponse, Session } from '@sdgpd/contracts'
 import { AuthStore, type Principal } from '../db/auth-store.ts'
 import { Database } from '../db/database.ts'
 import { InvalidCredentialsError, NotImplementedError, UnauthenticatedError } from '../http/errors.ts'
-import { burnPasswordCheck, verifyPassword } from './passwords.ts'
+import { PASSWORD_HASHER, type PasswordHasher } from './password-hasher.ts'
 import { newRefreshToken, refreshTokenHash, TokenService } from './tokens.ts'
 
 /** Resultado de login/refresh: lo que va al body y el refresh token nuevo, que va a la cookie. */
@@ -16,6 +16,7 @@ export class AuthService {
     private readonly database: Database,
     private readonly store: AuthStore,
     private readonly tokens: TokenService,
+    @Inject(PASSWORD_HASHER) private readonly passwords: PasswordHasher,
   ) {}
 
   /**
@@ -33,11 +34,11 @@ export class AuthService {
     const candidate = await this.database.findLoginUser(request.email)
     if (candidate === null) {
       await this.store.simulateLoginLookups()
-      await burnPasswordCheck(request.password)
+      await this.passwords.burnCheck(request.password)
       throw new InvalidCredentialsError()
     }
     const locked = await this.store.isLocked(candidate.empresaId, candidate.id)
-    const valid = await verifyPassword(candidate.passwordHash, request.password)
+    const valid = await this.passwords.verify(candidate.passwordHash, request.password)
     if (!valid) {
       await this.store.registerLoginFailure(candidate.empresaId, candidate.id)
       throw new InvalidCredentialsError()

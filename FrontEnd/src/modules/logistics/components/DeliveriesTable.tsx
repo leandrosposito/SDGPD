@@ -76,7 +76,8 @@ export const DeliveriesTable: FC<DeliveriesTableProps> = ({
         {
           header: 'Cobro',
           align: 'right',
-          accessor: d => formatCurrency(d.collectionAmount),
+          // El contrato de entregas no trae el cobro (PENDIENTES #31): con datos del servidor, "—".
+          accessor: d => (d.fromServer ? '—' : formatCurrency(d.collectionAmount)),
         },
         {
           header: 'Estado',

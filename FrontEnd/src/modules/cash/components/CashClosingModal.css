@@ -1,0 +1,77 @@
+.cash-closing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.cash-closing__help,
+.cash-closing__warning {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.cash-closing__label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.cash-closing__input {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg-base);
+  color: var(--color-text-primary);
+  border: 0.0625rem solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.cash-closing__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.cash-closing__summary > div {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-md);
+}
+
+.cash-closing__summary dt {
+  color: var(--color-text-secondary);
+}
+
+.cash-closing__summary dd {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.cash-closing__difference--surplus dd {
+  color: var(--color-success);
+}
+
+.cash-closing__difference--shortage dd {
+  color: var(--color-danger);
+}
+
+.cash-closing__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.cash-closing-banner {
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  background: var(--color-warning-muted);
+  border: 0.0625rem solid var(--color-warning);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+}

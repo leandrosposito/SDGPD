@@ -1,200 +1,96 @@
-import { useEffect, useMemo, type FC } from 'react'
-import { toast } from 'sonner'
-import { Table } from '@/shared/components/ui/Table'
+import type { FC } from 'react'
 import { Badge } from '@/shared/components/ui/Badge'
-import { ErrorBoundary } from '@/shared/components/ui/ErrorBoundary'
-import { ErrorState } from '@/shared/components/ui/ErrorState'
-import { LoadingState } from '@/shared/components/ui/LoadingState'
-import { FetchingOverlay } from '@/shared/components/ui/FetchingOverlay'
-import { Pagination } from '@/shared/components/ui/Pagination'
-import { ExportButton, type ExportColumn } from '@/shared/components/ui/ExportButton'
-import { usePagedQuery } from '@/shared/hooks/usePagedQuery'
-import { useUrlListState } from '@/shared/hooks/useUrlListState'
 import { useSessionStore } from '@/shared/state/useSessionStore'
-import {
-  getInvoicesPage,
-  exportInvoices,
-  type InvoicesQueryFilters,
-} from '@/modules/settings/api/subscription/subscription.service'
-import type { InvoiceRecord } from '@/shared/types/settings.types'
 import '@/modules/settings/SettingsPage.css'
 
-// ============================================================
-// TabSubscription — Suscripción y Facturación (Tanda 3c de
-// escalabilidad). Solo el Historial de Cobros migra a la capa api/ +
-// usePagedQuery: la card "Plan Actual" (Premium, próximo cobro) es
-// texto hardcodeado en el JSX, sin ningún dato real detrás — se deja
-// tal cual, no se inventa un DTO para eso (ver DECISIONES_TECNICAS.md).
-// "Actualizar Medio de Pago" sigue sin `onClick` — decorativo desde
-// antes de esta tanda.
-// ============================================================
+const SAAS_ROADMAP_PLANS = [
+  {
+    code: 'INTERNAL',
+    name: 'INNOV Interno (Operación Actual)',
+    priceLabel: 'Uso propio · Sin cobro',
+    description:
+      'Instancia dedicada para INNOV Company con todos los módulos CRM, Comercial, Proyectos, Caja ARS/USD, Tareas, Documentos y Reportes.',
+    limits: 'Clientes, proyectos y usuarios ilimitados para operación interna.',
+    isCurrent: true,
+  },
+  {
+    code: 'STARTER',
+    name: 'Plan Starter SaaS (Futuro)',
+    priceLabel: 'Pendiente de definición comercial',
+    description: 'Pensado para estudios y freelancers: CRM, presupuestos PDF, proyectos y caja.',
+    limits: 'Hasta 3 usuarios · 1 empresa aislada por RLS.',
+    isCurrent: false,
+  },
+  {
+    code: 'PRO',
+    name: 'Plan Estudio / Pro SaaS (Futuro)',
+    priceLabel: 'Pendiente de definición comercial',
+    description: 'Multiusuario con roles avanzados, portal documental, auditoría completa y backups.',
+    limits: 'Hasta 15 usuarios · Múltiples cuentas ARS/USD.',
+    isCurrent: false,
+  },
+]
 
 export const TabSubscription: FC = () => {
-  const empresaId = useSessionStore(s => s.session?.company.id)
-
-  // Tanda 4 (corrida completa, A13): pagina en la URL, prefijo `sub_`
-  // (Settings tiene varias tabs con su propio listado paginado).
-  const urlState = useUrlListState({ prefix: 'sub' })
-
-  const filters: InvoicesQueryFilters = useMemo(() => ({ empresaId: empresaId ?? '' }), [empresaId])
-
-  const {
-    items: invoices,
-    page,
-    pageSize,
-    totalItems,
-    totalPages,
-    isLoading,
-    isFetching,
-    error,
-    setPage,
-    setPageSize,
-    refetch,
-  } = usePagedQuery(getInvoicesPage, filters, {
-    enabled: Boolean(empresaId),
-    page: urlState.page,
-    onPageChange: urlState.setPage,
-  })
-
-  useEffect(() => {
-    if (error) toast.error('No se pudo cargar el historial de cobros.')
-  }, [error])
-
-  const exportColumns: ExportColumn<InvoiceRecord>[] = [
-    { header: 'Fecha', accessor: i => i.date },
-    { header: 'Plan', accessor: i => i.plan },
-    { header: 'Monto', accessor: i => i.amount },
-    { header: 'Estado', accessor: i => (i.status === 'paid' ? 'Pagado' : 'Pendiente') },
-  ]
+  const company = useSessionStore(s => s.session?.company)
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 className="settings-section-title">Suscripción y Facturación SaaS</h3>
-        <ExportButton
-          fileNamePrefix="facturas"
-          columns={exportColumns}
-          fetchRows={() => exportInvoices(filters)}
-        />
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
+        <div>
+          <h3 className="settings-section-title" style={{ marginBottom: '0.25rem' }}>
+            Estructura SaaS Multiempresa y Planes
+          </h3>
+          <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-tertiary)' }}>
+            Cobros SaaS desactivados en esta etapa (uso interno de {company?.name ?? 'INNOV Company'}).
+            La arquitectura multiempresa (`empresa_id` + RLS) ya está preparada para escalar a producto.
+          </p>
+        </div>
+        <Badge label="Etapa 1: Uso Interno" variant="accent" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-6)' }}>
-        <div
-          style={{
-            background: 'var(--color-bg-base)',
-            padding: 'var(--space-6)',
-            borderRadius: 'var(--radius-lg)',
-            border: '0.0625rem solid var(--color-accent-light)',
-          }}
-        >
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(16rem, 1fr))',
+          gap: 'var(--space-4)',
+        }}
+      >
+        {SAAS_ROADMAP_PLANS.map(plan => (
           <div
+            key={plan.code}
             style={{
+              background: 'var(--color-bg-base)',
+              padding: 'var(--space-5)',
+              borderRadius: 'var(--radius-lg)',
+              border: plan.isCurrent
+                ? '0.0625rem solid var(--color-accent-light)'
+                : '0.0625rem solid var(--color-border)',
               display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 'var(--space-4)',
+              flexDirection: 'column',
+              gap: 'var(--space-3)',
             }}
           >
-            <div>
-              <div
-                style={{
-                  fontSize: 'var(--font-size-sm)',
-                  color: 'var(--color-text-secondary)',
-                  textTransform: 'uppercase',
-                  letterSpacing: 'var(--letter-spacing-wide)',
-                }}
-              >
-                Plan Actual
-              </div>
-              <div
-                style={{
-                  fontSize: 'var(--font-size-3xl)',
-                  fontWeight: 'var(--font-weight-bold)',
-                  color: 'var(--color-text-primary)',
-                }}
-              >
-                Premium
-              </div>
-            </div>
-            <Badge label="Activo" variant="success" />
-          </div>
-          <div
-            style={{
-              fontSize: 'var(--font-size-sm)',
-              color: 'var(--color-text-secondary)',
-              marginBottom: 'var(--space-6)',
-            }}
-          >
-            Facturación mensual. Próximo cobro el 01/07/2026 por $15.000 (ARS).
-          </div>
-          <button className="client-modal-btn client-modal-btn--primary" style={{ width: '100%' }}>
-            Actualizar Medio de Pago
-          </button>
-        </div>
-
-        <div>
-          <h4
-            style={{
-              fontSize: 'var(--font-size-md)',
-              fontWeight: 'var(--font-weight-semibold)',
-              color: 'var(--color-text-primary)',
-              marginBottom: 'var(--space-3)',
-            }}
-          >
-            Historial de Cobros
-          </h4>
-          {!empresaId || isLoading ? (
-            <LoadingState message="Cargando historial de cobros..." />
-          ) : error ? (
-            <ErrorState message="No se pudo cargar el historial de cobros." onRetry={refetch} />
-          ) : (
-            <ErrorBoundary
-              fallbackTitle="No se pudo mostrar el historial de cobros."
-              fallbackMessage="Intenta de nuevo o volve al inicio."
-            >
-              <div
-                style={{
-                  border: '0.0625rem solid var(--color-border)',
-                  borderRadius: 'var(--radius-lg)',
-                  overflow: 'hidden',
-                }}
-              >
-                <FetchingOverlay isFetching={isFetching}>
-                  <Table
-                    data={invoices}
-                    keyExtractor={i => i.id}
-                    columns={[
-                      { header: 'Fecha', accessor: 'date' },
-                      { header: 'Plan', accessor: 'plan' },
-                      {
-                        header: 'Monto',
-                        accessor: row => `$${row.amount.toLocaleString('es-AR')}`,
-                      },
-                      {
-                        header: 'Estado',
-                        align: 'right',
-                        accessor: row => (
-                          <Badge
-                            label={row.status === 'paid' ? 'Pagado' : 'Pendiente'}
-                            variant={row.status === 'paid' ? 'success' : 'warning'}
-                          />
-                        ),
-                      },
-                    ]}
-                  />
-                </FetchingOverlay>
-              </div>
-              <Pagination
-                currentPage={page}
-                totalPages={totalPages}
-                totalItems={totalItems}
-                pageSize={pageSize}
-                onPageChange={setPage}
-                onPageSizeChange={setPageSize}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 'var(--font-size-xs)', fontFamily: 'var(--font-family-mono)', color: 'var(--color-accent-light)' }}>
+                {plan.code}
+              </span>
+              <Badge
+                label={plan.isCurrent ? 'Activo Interno' : 'Estructura Futura'}
+                variant={plan.isCurrent ? 'success' : 'neutral'}
               />
-            </ErrorBoundary>
-          )}
-        </div>
+            </div>
+            <div style={{ fontSize: 'var(--font-size-md)', fontWeight: 'var(--font-weight-bold)' }}>
+              {plan.name}
+            </div>
+            <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
+              {plan.description}
+            </div>
+            <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-tertiary)', marginTop: 'auto' }}>
+              {plan.limits} · <strong>{plan.priceLabel}</strong>
+            </div>
+          </div>
+        ))}
       </div>
     </>
   )

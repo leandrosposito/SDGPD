@@ -3,7 +3,13 @@ import type { DeliveryId, OrderId } from '@/shared/types/ids.types'
 import { computeAllowedTransitions } from '@/shared/types/deliveryStatus.types'
 import type { PageQuery, PageResult, ExportResult } from '@/shared/types/pagination.types'
 import { MAX_EXPORT_ROWS } from '@/shared/types/pagination.types'
-import { httpClient } from '@/shared/api/httpClient'
+import { httpClient, isHttpService } from '@/shared/api/httpClient'
+import {
+  exportDeliveriesHttp,
+  getDeliveriesByIdsHttp,
+  getDeliveriesForOrderHttp,
+  getDeliveriesPageHttp,
+} from './deliveries.http'
 import type {
   DeliveryQueryFilters,
   DeliverySortField,
@@ -16,6 +22,7 @@ export async function getDeliveriesPage(
   query: PageQuery<DeliveryQueryFilters, DeliverySortField>,
   signal?: AbortSignal
 ): Promise<PageResult<Delivery, DeliveryAggregates>> {
+  if (isHttpService('deliveries')) return getDeliveriesPageHttp(query, signal)
   return httpClient.request<PageResult<Delivery, DeliveryAggregates>>({
     method: 'GET',
     path: '/deliveries',
@@ -84,6 +91,7 @@ export async function exportDeliveries(
   filters: DeliveryQueryFilters,
   sort?: { field: DeliverySortField; direction: 'asc' | 'desc' }
 ): Promise<ExportResult<Delivery>> {
+  if (isHttpService('deliveries')) return exportDeliveriesHttp(filters, sort)
   return httpClient.request<ExportResult<Delivery>>({
     method: 'GET',
     path: '/deliveries/export',
@@ -125,6 +133,7 @@ export async function getDeliveriesForOrder(
   orderId: OrderId,
   signal?: AbortSignal
 ): Promise<Delivery[]> {
+  if (isHttpService('deliveries')) return getDeliveriesForOrderHttp(orderId, signal)
   return httpClient.request<Delivery[]>({
     method: 'GET',
     path: `/orders/${orderId}/deliveries`,
@@ -148,6 +157,7 @@ export async function getDeliveriesByIds(
   deliveryIds: DeliveryId[],
   signal?: AbortSignal
 ): Promise<Delivery[]> {
+  if (isHttpService('deliveries')) return getDeliveriesByIdsHttp(deliveryIds, signal)
   return httpClient.request<Delivery[]>({
     method: 'GET',
     path: '/deliveries/by-ids',

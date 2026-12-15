@@ -29,6 +29,7 @@ export const auditLog = pgTable(
   },
   t => [
     index('audit_log_empresa_at_id_idx').on(t.empresaId, t.at, t.id),
+    index('audit_log_user_idx').on(t.empresaId, t.userId),
     index('audit_log_entity_idx').on(t.empresaId, t.entity, t.entityId),
     foreignKey({ name: 'audit_log_user_fk', columns: [t.empresaId, t.userId], foreignColumns: [users.empresaId, users.id] }),
     check('audit_log_action_ck', sql`${t.action} in ('create', 'update', 'delete')`),

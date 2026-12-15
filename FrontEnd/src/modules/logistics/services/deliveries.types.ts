@@ -39,7 +39,9 @@ export interface DeliveryAggregates {
   pendingCollectionAmount: number
 }
 
-export type DeliveryTransitionReason = 'not-found' | 'invalid-transition'
+// 'unsupported' (BE-6): con 'deliveries' por http solo existen despachar (EN_TRANSITO) y cancelar; las
+// demas salidas tienen su propio comando (reprogramar, registrar).
+export type DeliveryTransitionReason = 'not-found' | 'invalid-transition' | 'unsupported'
 
 export interface DeliveryTransitionResult {
   success: boolean
@@ -70,7 +72,8 @@ export interface ReprogramDeliveryInput {
   stopId?: StopId
 }
 
-export type ReprogramDeliveryReason = 'not-found' | 'invalid-transition' | 'motivo-invalido'
+export type ReprogramDeliveryReason =
+  'not-found' | 'invalid-transition' | 'motivo-invalido' | 'rejected'
 
 export interface ReprogramDeliveryResult {
   success: boolean
@@ -90,13 +93,26 @@ export interface RegistrarEntregaLineInput {
   motivoOtroTexto?: string
 }
 
+// Con 'deliveries' por http se suman los rechazos del servidor: 'incomplete-lines' (falta cargar una
+// linea de la entrega), 'quantity-mismatch' (entregada + rechazada no es lo despachado),
+// 'evidence-required' (el motivo exige evidencia) y 'rejected' (cualquier otro rechazo, con su texto).
 export type RegistrarEntregaReason =
-  'not-found' | 'invalid-transition' | 'no-lines' | 'motivo-invalido' | 'propagation-failed'
+  | 'not-found'
+  | 'invalid-transition'
+  | 'no-lines'
+  | 'motivo-invalido'
+  | 'propagation-failed'
+  | 'incomplete-lines'
+  | 'quantity-mismatch'
+  | 'evidence-required'
+  | 'rejected'
 
 export interface RegistrarEntregaResult {
   success: boolean
   note?: DeliveryNote
   reason?: RegistrarEntregaReason
+  // Texto del servidor para 'rejected' (p. ej. over-delivery u order-locked).
+  detail?: string
 }
 
 export interface CreateDeliveryInput {
@@ -108,10 +124,13 @@ export interface CreateDeliveryInput {
   collectionAmount: number
 }
 
-export type CreateDeliveryReason = 'order-not-found' | 'order-not-confirmado'
+// 'insufficient-stock' y 'rejected': rechazos del servidor con 'deliveries' por http (BE-6).
+export type CreateDeliveryReason =
+  'order-not-found' | 'order-not-confirmado' | 'insufficient-stock' | 'rejected'
 
 export interface CreateDeliveryResult {
   success: boolean
   delivery?: Delivery
   reason?: CreateDeliveryReason
+  detail?: string
 }

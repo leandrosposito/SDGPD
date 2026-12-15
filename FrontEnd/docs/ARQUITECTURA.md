@@ -55,7 +55,7 @@ modules/suppliers/
 
 Convención: el arreglo mock vive **solo** en `<nombre>.store.ts` y nunca se exporta; el resto lo lee con `list…()`/`find…()` y lo modifica con `save…()`/`add…()`/`update…()`/`replace…()`. Los tipos de los servicios de `orders` y `products` también están en `*.types.ts` (re-exportados desde su service). Utilidades compartidas nuevas: `shared/utils/format.ts` (`formatCurrency`, `formatDate`) y `isWithinDateRange` en `shared/utils/date.ts`.
 
-`inventory` y `logistics` además tienen `state/` propio (zustand: `useReplenishmentStore.ts`, y el store de logística respectivamente) — un módulo usa `state/` solo si tiene estado compartido propio, no es obligatorio.
+Desde BE-4 (2026-11-25) ningún módulo tiene `state/` propio (el `useReplenishmentStore` de `inventory` se borró; el store de logística ya no existía): un módulo usa `state/` solo si tiene estado compartido propio, no es obligatorio.
 
 **No existe ningún `views/` ni ningún `index.ts` barrel en ningún módulo** (`find src/modules -iname index.ts` → 0 resultados) — cada componente se importa por su ruta completa con el alias `@/`.
 
@@ -64,6 +64,9 @@ Convención: el arreglo mock vive **solo** en `<nombre>.store.ts` y nunca se exp
 ## Componentes compartidos y layouts
 
 - **Componentes de UI reutilizables:** `src/shared/components/ui/` — únicamente acá, ninguna otra ubicación es válida. Lista real (15): `Badge`, `DateRangeFilter`, `ErrorBoundary`, `ErrorState`, `EvidenceUploader`, `ExportButton`, `FetchingOverlay`, `LoadingState`, `Modal`, `Pagination`, `SidePanel`, `SkeletonLoader`, `StatCard`, `Table`, `Tabs` — cada uno con su `.css` co-ubicado.
+- **BE-4/BE-5 (2026-11-25):** `src/shared/api/stock/` (`stock.wire.ts` puro, `stock.http.ts`, `stock-adjustments.service.ts`), `src/shared/api/replenishment/replenishment.service.ts` (reemplaza a `modules/inventory/state/useReplenishmentStore.ts`, borrado) y `src/modules/orders/api/orders.wire.ts` (puro). Los caminos http de cada service están detrás de `isHttpService('stock' | 'replenishment' | 'orders')`.
+- **BE-6 (2026-11-25):** `src/modules/logistics/services/deliveries.wire.ts` (puro) y `deliveries.http.ts` (caminos http de entregas, remitos y devoluciones, detrás de `isHttpService('deliveries')`), y `src/modules/logistics/components/ConfirmReturnModal.tsx` (acción de depósito).
+- **CSS compartido de formularios y botones de modal:** `src/shared/components/ui/ModalForm.css` (2026-11-25; antes `modules/clients/components/create-client/CreateClient.css`). Define `client-form-*`, `client-modal-btn*` y `client-modal-footer`, que usan clients, compras, inventario, suppliers, settings, caja y pedidos. Se importa desde `AppShell.tsx` (carga eager) y desde `CreateClientModal.tsx`; no es un componente, por eso no entra en la cuenta de 15. Un `.css` que usan varios módulos no puede vivir en el chunk lazy de uno solo (Tanda 10A).
 - **Layouts:** `src/shared/layouts/` — `AppShell` (wrapper raíz), `Header`, `Sidebar`, `BranchSelector`, `AlertsBell`.
 - Regla real (no cambiada, sigue vigente): un componente usado en 2+ módulos vive en `shared/components/`, nunca duplicado.
 
@@ -79,7 +82,7 @@ Donde existe (ver tabla arriba), son 3 archivos: `dto.ts` (forma de datos "del b
 
 ## BE-1b: modo por service, auth y contrato (verificado 2026-10-09)
 
-- **Qué va por http:** lo decide UN solo lugar, `VITE_HTTP_SERVICES` (`shared/api/serviceModes.ts`, leído en `httpClient.ts`). Cada request declara su `service`; si está en la lista va por `fetch` contra `VITE_API_BASE_URL` (por defecto `/api`, mismo origen), si no, al `mock` como siempre. En BE-1b se pueden declarar `auth`, `session`, `users`, `roles` y `branches`. Sin la variable, todo sigue en mock (sesión mock, sin login).
+- **Qué va por http:** lo permite `CONNECTABLE_SERVICES` y puede limitarse con `VITE_HTTP_SERVICES` (`shared/api/serviceModes.ts`, leído en `httpClient.ts`). Cada request declara su `service`; si está habilitado va por `fetch` contra `VITE_API_BASE_URL` (por defecto `/api`, mismo origen), si no, al `mock`. En desarrollo/demo, la lista ausente deja todo en mock; en el modo `production`, la lista ausente habilita todos los services conectables. Los módulos sin service HTTP siguen en mock.
 - **Auth:** `shared/api/auth/auth.service.ts` (login, sesión, logout contra `/api/auth/*`). El access token vive en memoria (`shared/auth/tokenStore.ts`), nunca en storage. `httpClientCore` agrega el `Bearer` y, ante un 401, hace UN refresh a la vez (single-flight) y UN reintento; si el refresh falla, avisa `onSessionExpired` y `useSessionStore` cierra la sesión.
 - **Rutas:** `/login` es la única fuera de `RequireSession`, que envuelve a `AppShell` (y con él, a todas las rutas). Con auth en mock, `RequireSession` no hace nada.
 - **Contrato:** `@sdgpd/contracts` es un workspace; el frontend lo consume desde sus fuentes por la condición `sdgpd-source` (`tsconfig.app.json` y `vite.config.ts`). Las respuestas http de auth, usuarios, roles y sucursales se validan con sus schemas.

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FC } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AlertTriangle, PackagePlus, CheckCircle2, ShoppingCart } from 'lucide-react'
-import type { ReplenishmentStatus, StockedInventoryItem } from '@/shared/types/inventory.types'
+import type { StockedInventoryItem } from '@/shared/types/inventory.types'
 import type { Branch } from '@/shared/types/session.types'
 import type { PageSort } from '@/shared/types/pagination.types'
 import { Table } from '@/shared/components/ui/Table'
@@ -22,7 +22,11 @@ import {
   type LowStockSortField,
 } from '@/shared/api/products/products.service'
 import { useSessionStore } from '@/shared/state/useSessionStore'
-import { useReplenishmentStore } from '../state/useReplenishmentStore'
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  requestReplenishment,
+  cancelReplenishment,
+} from '@/shared/api/replenishment/replenishment.service'
 import { ProductSearchBar } from './ProductSearchBar'
 import './TabLowStock.css'
 
@@ -46,6 +50,10 @@ import './TabLowStock.css'
 
 const SEARCH_DEBOUNCE_MS = 300
 
+// BE-4: el estado sale de la solicitud abierta de la fila (`openReplenishmentRequestId`), no de un
+// store del navegador.
+type ReplenishmentStatus = 'not_requested' | 'requested'
+
 const REPLENISHMENT_STATUS_LABEL: Record<ReplenishmentStatus, string> = {
   not_requested: 'Sin solicitar',
   requested: 'Reposicion solicitada',
@@ -64,8 +72,9 @@ interface TabLowStockProps {
 export const TabLowStock: FC<TabLowStockProps> = ({ branchId, branchName }) => {
   const navigate = useNavigate()
   const empresaId = useSessionStore(s => s.session?.company.id)
-  const statusByProductId = useReplenishmentStore(s => s.statusByProductId)
-  const requestReplenishment = useReplenishmentStore(s => s.requestReplenishment)
+  const queryClient = useQueryClient()
+  const statusOf = (row: StockedInventoryItem): ReplenishmentStatus =>
+    row.openReplenishmentRequestId ? 'requested' : 'not_requested'
 
   // Tanda 4 (corrida completa, A13): pagina, orden y busqueda viven en
   // la URL, prefijadas `bajo_` (4 tabs de Inventario montadas en la
@@ -193,15 +202,43 @@ export const TabLowStock: FC<TabLowStockProps> = ({ branchId, branchName }) => {
     </button>
   )
 
-  const handleRequestReplenishment = (product: StockedInventoryItem) => {
-    const result = requestReplenishment(product.id)
+  // La lista cambia (la fila pasa a "Solicitada" y viceversa): se vuelve a pedir Bajo Stock y Stock Actual.
+  const refreshStockLists = () => {
+    if (!empresaId) return
+    void queryClient.invalidateQueries({ queryKey: ['paged', 'getLowStockPage', empresaId] })
+    void queryClient.invalidateQueries({ queryKey: ['paged', 'getStockedProductsPage', empresaId] })
+  }
+
+  const handleRequestReplenishment = async (product: StockedInventoryItem) => {
+    const result = await requestReplenishment(branchId, product.id)
 
     if (result.success) {
       toast.success(`Reposicion solicitada para "${product.name}".`)
+      refreshStockLists()
       return
     }
 
-    toast.error(`"${product.name}" ya tiene una reposicion solicitada.`)
+    if (result.reason === 'already-requested') {
+      toast.error(`"${product.name}" ya tiene una reposicion solicitada.`)
+      refreshStockLists()
+      return
+    }
+    toast.error(`No se pudo solicitar la reposicion de "${product.name}".`)
+  }
+
+  const handleCancelReplenishment = async (product: StockedInventoryItem) => {
+    if (!product.openReplenishmentRequestId) return
+    const result = await cancelReplenishment(
+      branchId,
+      product.id,
+      product.openReplenishmentRequestId
+    )
+    if (result.success) {
+      toast.success(`Solicitud de reposicion cancelada para "${product.name}".`)
+    } else {
+      toast.error(`No se pudo cancelar la solicitud de "${product.name}".`)
+    }
+    refreshStockLists()
   }
 
   // "Generar OC" (deep-link, no importa PurchaseOrderFormModal de
@@ -228,7 +265,7 @@ export const TabLowStock: FC<TabLowStockProps> = ({ branchId, branchName }) => {
     { header: 'Deficit', accessor: row => Math.max(row.minStock - row.stock, 0) },
     {
       header: 'Estado',
-      accessor: row => REPLENISHMENT_STATUS_LABEL[statusByProductId[row.id] ?? 'not_requested'],
+      accessor: row => REPLENISHMENT_STATUS_LABEL[statusOf(row)],
     },
   ]
 
@@ -316,7 +353,7 @@ export const TabLowStock: FC<TabLowStockProps> = ({ branchId, branchName }) => {
                     header: 'Estado',
                     align: 'center',
                     accessor: row => {
-                      const status = statusByProductId[row.id] ?? 'not_requested'
+                      const status = statusOf(row)
                       return (
                         <Badge
                           label={REPLENISHMENT_STATUS_LABEL[status]}
@@ -329,7 +366,7 @@ export const TabLowStock: FC<TabLowStockProps> = ({ branchId, branchName }) => {
                     header: 'Acciones',
                     align: 'right',
                     accessor: row => {
-                      const status = statusByProductId[row.id] ?? 'not_requested'
+                      const status = statusOf(row)
                       // Cantidad sugerida (deficit): minStock - stock,
                       // nunca negativa. En este tab siempre es >= 0
                       // (E6: el filtro ya es stock <= minStock), pero
@@ -342,15 +379,25 @@ export const TabLowStock: FC<TabLowStockProps> = ({ branchId, branchName }) => {
                       return (
                         <div className="tab-low-stock__actions">
                           {status === 'requested' ? (
-                            <span className="tab-low-stock__requested-tag">
-                              <CheckCircle2 size={14} aria-hidden="true" />
-                              Solicitada
-                            </span>
+                            <>
+                              <span className="tab-low-stock__requested-tag">
+                                <CheckCircle2 size={14} aria-hidden="true" />
+                                Solicitada
+                              </span>
+                              <button
+                                type="button"
+                                className="tab-low-stock__action-btn"
+                                onClick={() => void handleCancelReplenishment(row)}
+                                aria-label={`Cancelar la solicitud de reposicion de ${row.name}`}
+                              >
+                                Cancelar solicitud
+                              </button>
+                            </>
                           ) : (
                             <button
                               type="button"
                               className="tab-low-stock__action-btn"
-                              onClick={() => handleRequestReplenishment(row)}
+                              onClick={() => void handleRequestReplenishment(row)}
                               aria-label={`Solicitar reposicion de ${row.name}`}
                             >
                               <PackagePlus size={14} aria-hidden="true" />

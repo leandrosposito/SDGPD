@@ -21,7 +21,7 @@ FrontEnd (React)  --HTTP /api-->  BackEnd (NestJS)  -->  PostgreSQL (Supabase, R
 ```
 
 - En desarrollo, `npm run dev` del frontend hace **proxy de `/api`** al backend (por defecto `http://localhost:3000`).
-- El frontend decide **service por service** si va al backend o al mock con la variable `VITE_HTTP_SERVICES` (ver la sección 4 de la guía del frontend). Sin esa variable, todo es mock y no hay login.
+- El frontend decide **service por service** si va al backend o al mock con `VITE_HTTP_SERVICES` (ver la sección 4 de la guía del frontend). En desarrollo/demo, sin esa variable todo es mock; el build `production` habilita por defecto todos los services que el backend declara disponibles. Los flujos que no están conectados siguen en mock.
 - El backend saca la empresa (tenant) del token: el frontend no manda `empresaId` en los requests http.
 
 ## Comandos (siempre desde la raíz, `npm ci` una sola vez)

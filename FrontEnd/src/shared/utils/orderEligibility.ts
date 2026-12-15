@@ -25,7 +25,14 @@ import type { ClientAccount } from '@/shared/types/client.types'
 // que no existe en el catalogo — antes pasaba en silencio porque
 // `products.find(sku)?.status === 'inactive'` da false con undefined.
 export type CreateOrderReason =
-  'no-items' | 'client-not-found' | 'inactive-client' | 'product-not-found' | 'inactive-product'
+  | 'no-items'
+  | 'client-not-found'
+  | 'inactive-client'
+  | 'product-not-found'
+  | 'inactive-product'
+  // Solo con 'orders' por http (BE-5): rechazos que produce el servidor.
+  | 'insufficient-stock'
+  | 'order-rejected'
 
 // Un cliente dado de baja conserva su historial (pedidos viejos,
 // cuenta corriente), pero no recibe pedidos nuevos.
@@ -74,5 +81,11 @@ export function describeCreateOrderReason(reason: CreateOrderReason, detail?: st
       return detail
         ? `El producto ${detail} esta dado de baja y no puede agregarse a un pedido.`
         : 'Uno de los productos cargados esta dado de baja. Quitalo del pedido.'
+    case 'insufficient-stock':
+      return detail
+        ? `No alcanza el stock disponible en la sucursal: ${detail}`
+        : 'No alcanza el stock disponible en la sucursal para uno de los productos.'
+    case 'order-rejected':
+      return detail ? `El servidor rechazo el pedido: ${detail}` : 'El servidor rechazo el pedido.'
   }
 }

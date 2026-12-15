@@ -17,3 +17,11 @@
   flex-direction: column;
   gap: 0.25rem;
 }
+
+.delivery-history__return-btn {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--color-accent-light);
+  border: 1px solid var(--color-accent-light);
+  border-radius: var(--radius-sm);
+}

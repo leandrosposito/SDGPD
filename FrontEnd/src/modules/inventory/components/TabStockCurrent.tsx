@@ -147,6 +147,8 @@ export const TabStockCurrent: FC<TabStockCurrentProps> = ({
   const lowStock = aggregates?.lowStock ?? 0
   const outOfStock = aggregates?.outOfStock ?? 0
   const totalValue = aggregates?.totalValue ?? 0
+  // BE-4: con 'stock' por http el servidor manda el valor por moneda (no suma monedas distintas).
+  const valueByCurrency = aggregates?.valueByCurrency
 
   return (
     <div className="tab-stock">
@@ -178,7 +180,13 @@ export const TabStockCurrent: FC<TabStockCurrentProps> = ({
         </div>
         <div className="tab-stock__kpi-card">
           <p className="tab-stock__kpi-label">Valor Inventario</p>
-          <p className="tab-stock__kpi-value text-success">{formatCurrency(totalValue)}</p>
+          <p className="tab-stock__kpi-value text-success">
+            {valueByCurrency
+              ? valueByCurrency.length === 0
+                ? formatCurrency(0)
+                : valueByCurrency.map(formatMoney).join(' + ')
+              : formatCurrency(totalValue)}
+          </p>
         </div>
       </div>
 

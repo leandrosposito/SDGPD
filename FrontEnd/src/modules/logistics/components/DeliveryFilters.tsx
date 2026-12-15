@@ -33,12 +33,13 @@ export const DeliveryFilters: FC<DeliveryFiltersProps> = ({
   onStatusChange,
 }) => {
   const countByStatus = aggregates?.countByStatus
-  const options: { value: DeliveryStatusFilter; label: string; count: number }[] = [
-    { value: 'all', label: 'Todas', count: aggregates?.totalForScope ?? 0 },
+  // Con 'deliveries' por http no hay agregados (pedido C7): los contadores se omiten.
+  const options: { value: DeliveryStatusFilter; label: string; count: number | null }[] = [
+    { value: 'all', label: 'Todas', count: aggregates ? aggregates.totalForScope : null },
     ...STATUS_ORDER.map(status => ({
       value: status,
       label: DELIVERY_STATUS_LABEL[status],
-      count: countByStatus?.[status] ?? 0,
+      count: countByStatus ? (countByStatus[status] ?? 0) : null,
     })),
   ]
 
@@ -58,7 +59,7 @@ export const DeliveryFilters: FC<DeliveryFiltersProps> = ({
           onClick={() => onStatusChange(opt.value)}
         >
           {opt.label}
-          <span className="delivery-filters__count">{opt.count}</span>
+          {opt.count !== null && <span className="delivery-filters__count">{opt.count}</span>}
         </button>
       ))}
     </div>

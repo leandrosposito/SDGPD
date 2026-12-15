@@ -17,6 +17,12 @@ import type { OrderId, OrderLineId, DeliveryId, DeliveryNoteId } from './ids.typ
 // ============================================================
 
 export interface DeliveryNoteLine {
+  // Solo con 'deliveries' por http (BE-6): id de la linea del remito (lo pide confirm-return), sus
+  // datos de display y lo que falta confirmar en el deposito.
+  id?: string
+  sku?: string
+  name?: string
+  pendingReturnQuantity?: number
   orderLineId: OrderLineId
   cantidadOfrecida: number
   cantidadEntregada: number
@@ -44,6 +50,9 @@ export interface DeliveryNoteLine {
 }
 
 export interface DeliveryNote {
+  // Solo con 'deliveries' por http: numero del remito (REM-...) y si fue un rechazo total.
+  noteNumber?: string
+  isTotalRejection?: boolean
   id: DeliveryNoteId // Tanda 9, AUDIT_15#13: antes string plano.
   orderId: OrderId
   deliveryId: DeliveryId

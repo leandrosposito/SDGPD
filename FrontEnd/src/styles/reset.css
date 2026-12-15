@@ -63,4 +63,7 @@ button {
   cursor: pointer;
   background: none;
   border: none;
+  /* Sin esto un <button> sin color propio queda en negro (UA) sobre el tema oscuro:
+     los resultados de busqueda de cliente y de producto eran ilegibles. */
+  color: inherit;
 }

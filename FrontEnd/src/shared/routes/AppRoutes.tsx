@@ -6,18 +6,13 @@ import { ErrorBoundary } from '@/shared/components/ui/ErrorBoundary'
 import { queryClient } from '@/shared/api/queryClient'
 import { LoginPage } from '@/shared/auth/LoginPage'
 import { RequireSession } from '@/shared/auth/RequireSession'
+import { ENABLED_MODULES } from '@/shared/config/modulesConfig'
 
 // ============================================================
 // AppRoutes — Application routes (React Router v6)
-// Cada modulo pesa un chunk propio (Tanda 10A, code-splitting por
-// ruta, ADR-012): import() dinamico en vez de import estatico. El
-// <Suspense> que cubre la carga vive en AppShell (alrededor de
-// <Outlet/>), no aca — ver el comentario en AppShell.tsx sobre por
-// que no se pone al nivel de <Routes>.
-//
-// BE-1b: /login es la UNICA ruta fuera de RequireSession. Todo lo demas
-// (incluido el catch-all) cuelga de AppShell, envuelto en RequireSession:
-// con auth por http, ninguna ruta de la app se muestra sin sesion.
+// Los modulos desactivados en ENABLED_MODULES (Dia 1 INNOV) no se
+// montan en el router y redirigen al Dashboard, manteniendo su
+// codigo intacto para reactivarlos por configuracion.
 // ============================================================
 
 const DashboardPage = lazy(() =>
@@ -26,14 +21,33 @@ const DashboardPage = lazy(() =>
 const ClientsPage = lazy(() =>
   import('@/modules/clients/ClientsPage').then(m => ({ default: m.ClientsPage }))
 )
+const OpportunitiesPage = lazy(() =>
+  import('@/modules/opportunities/OpportunitiesPage').then(m => ({ default: m.OpportunitiesPage }))
+)
+const QuotesPage = lazy(() =>
+  import('@/modules/quotes/QuotesPage').then(m => ({ default: m.QuotesPage }))
+)
+const ProjectsPage = lazy(() =>
+  import('@/modules/projects/ProjectsPage').then(m => ({ default: m.ProjectsPage }))
+)
+const ContractsPage = lazy(() =>
+  import('@/modules/contracts/ContractsPage').then(m => ({ default: m.ContractsPage }))
+)
+const TasksPage = lazy(() =>
+  import('@/modules/tasks/TasksPage').then(m => ({ default: m.TasksPage }))
+)
+const DocumentsPage = lazy(() =>
+  import('@/modules/documents/DocumentsPage').then(m => ({ default: m.DocumentsPage }))
+)
+const ReportsPage = lazy(() =>
+  import('@/modules/reports/ReportsPage').then(m => ({ default: m.ReportsPage }))
+)
 const InventoryPage = lazy(() =>
   import('@/modules/inventory/InventoryPage').then(m => ({ default: m.InventoryPage }))
 )
 const LogisticsPage = lazy(() =>
   import('@/modules/logistics/LogisticsPage').then(m => ({ default: m.LogisticsPage }))
 )
-// Tanda 10B (ADR-011): capa operativa de logistica — chunks propios,
-// mismo criterio de code-splitting por ruta que el resto (ADR-012).
 const TripsPage = lazy(() =>
   import('@/modules/logistics/TripsPage').then(m => ({ default: m.TripsPage }))
 )
@@ -63,27 +77,12 @@ const SettingsPage = lazy(() =>
 export function AppRoutes() {
   return (
     <BrowserRouter>
-      {/* Boundary global (D4, DECISIONES_TECNICAS.md): red de seguridad
-          de ultima instancia si algo rompe fuera de una ruta puntual
-          (ej. el propio AppShell/Sidebar/Header). Vive DENTRO de
-          BrowserRouter para que su fallback pueda usar <Link> (el
-          boton "Volver al inicio" necesita contexto de Router). Sin
-          resetKey: no esta atado a una ruta, se resetea solo por
-          "Reintentar"/"Volver al inicio". */}
       <ErrorBoundary
         fallbackTitle="Ocurrio un error inesperado."
         fallbackMessage="Algo fallo al mostrar la aplicacion. Podes reintentar o volver al inicio."
       >
-        {/* QueryClientProvider (Tanda 2 de escalabilidad): DENTRO del
-            boundary global a proposito — si el propio provider o algo
-            que dependa de el rompe, el fallback de arriba lo atrapa
-            igual que cualquier otro error de render. Por encima de
-            <Routes> para que TODOS los modulos (no solo los que ya
-            usan usePagedQuery) compartan una unica instancia de
-            queryClient. */}
         <QueryClientProvider client={queryClient}>
           <Routes>
-            {/* Login (BE-1b): sin sesion. Con auth en mock redirige al inicio. */}
             <Route path="login" element={<LoginPage />} />
 
             <Route
@@ -93,40 +92,40 @@ export function AppRoutes() {
                 </RequireSession>
               }
             >
-              {/* Dashboard */}
-              <Route index element={<DashboardPage />} />
+              {ENABLED_MODULES.dashboard && <Route index element={<DashboardPage />} />}
+              {ENABLED_MODULES.clients && <Route path="clientes" element={<ClientsPage />} />}
+              {ENABLED_MODULES.opportunities && (
+                <Route path="oportunidades" element={<OpportunitiesPage />} />
+              )}
+              {ENABLED_MODULES.quotes && <Route path="presupuestos" element={<QuotesPage />} />}
+              {ENABLED_MODULES.projects && <Route path="proyectos" element={<ProjectsPage />} />}
+              {ENABLED_MODULES.contracts && <Route path="contratos" element={<ContractsPage />} />}
+              {ENABLED_MODULES.cash && <Route path="caja" element={<CashPage />} />}
+              {ENABLED_MODULES.tasks && <Route path="tareas" element={<TasksPage />} />}
+              {ENABLED_MODULES.documents && <Route path="documentos" element={<DocumentsPage />} />}
+              {ENABLED_MODULES.reports && <Route path="reportes" element={<ReportsPage />} />}
+              {ENABLED_MODULES.settings && <Route path="settings" element={<SettingsPage />} />}
 
-              {/* Pedidos y Ventas */}
-              <Route path="pedidos" element={<OrdersPage />} />
+              {ENABLED_MODULES.orders && <Route path="pedidos" element={<OrdersPage />} />}
+              {ENABLED_MODULES.inventory && (
+                <Route path="inventario" element={<InventoryPage />} />
+              )}
+              {ENABLED_MODULES.suppliers && (
+                <Route path="proveedores" element={<SuppliersPage />} />
+              )}
+              {ENABLED_MODULES.compras && <Route path="compras" element={<ComprasPage />} />}
+              {ENABLED_MODULES.logistics && (
+                <>
+                  <Route path="logistica" element={<LogisticsPage />} />
+                  <Route path="logistica/viajes" element={<TripsPage />} />
+                  <Route path="logistica/vehiculos" element={<VehiclesPage />} />
+                  <Route path="logistica/choferes" element={<DriversPage />} />
+                </>
+              )}
+              {ENABLED_MODULES.analytics && (
+                <Route path="analitica" element={<AnalyticsPage />} />
+              )}
 
-              {/* Inventario */}
-              <Route path="inventario" element={<InventoryPage />} />
-
-              {/* Clientes */}
-              <Route path="clientes" element={<ClientsPage />} />
-
-              {/* Proveedores */}
-              <Route path="proveedores" element={<SuppliersPage />} />
-
-              {/* Compras */}
-              <Route path="compras" element={<ComprasPage />} />
-
-              {/* Logistica */}
-              <Route path="logistica" element={<LogisticsPage />} />
-              <Route path="logistica/viajes" element={<TripsPage />} />
-              <Route path="logistica/vehiculos" element={<VehiclesPage />} />
-              <Route path="logistica/choferes" element={<DriversPage />} />
-
-              {/* Caja */}
-              <Route path="caja" element={<CashPage />} />
-
-              {/* Analitica */}
-              <Route path="analitica" element={<AnalyticsPage />} />
-
-              {/* Configuración */}
-              <Route path="settings" element={<SettingsPage />} />
-
-              {/* Catch-all redirect */}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

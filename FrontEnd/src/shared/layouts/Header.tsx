@@ -4,6 +4,7 @@ import { LogOut } from 'lucide-react'
 import { AUTH_IS_HTTP, useSessionStore } from '@/shared/state/useSessionStore'
 import { BranchSelector } from './BranchSelector'
 import { AlertsBell } from './AlertsBell'
+import { GlobalSearchModal } from '@/shared/components/GlobalSearchModal'
 import './Header.css'
 
 // ============================================================
@@ -104,6 +105,19 @@ export const Header: FC<HeaderProps> = ({ onRefresh }) => {
   const session = useSessionStore(s => s.session)
   const logout = useSessionStore(s => s.logout)
   const navigate = useNavigate()
+  const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [searchSeed, setSearchSeed] = useState('')
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setIsSearchOpen(prev => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
   const handleLogout = async () => {
     await logout()
     navigate('/login', { replace: true })
@@ -173,13 +187,32 @@ export const Header: FC<HeaderProps> = ({ onRefresh }) => {
           id="global-search"
           type="search"
           className="header__search-input"
-          placeholder="Buscar pedidos, clientes, productos..."
+          placeholder="Buscar clientes, oportunidades, presupuestos, contratos..."
           autoComplete="off"
+          value={searchSeed}
+          onFocus={() => setIsSearchOpen(true)}
+          onChange={e => {
+            setSearchSeed(e.target.value)
+            setIsSearchOpen(true)
+          }}
         />
-        <kbd className="header__search-kbd" aria-hidden="true">
+        <button
+          type="button"
+          className="header__search-kbd"
+          style={{ border: 'none', cursor: 'pointer' }}
+          onClick={() => setIsSearchOpen(true)}
+        >
           Ctrl K
-        </kbd>
+        </button>
       </div>
+      <GlobalSearchModal
+        isOpen={isSearchOpen}
+        initialQuery={searchSeed}
+        onClose={() => {
+          setIsSearchOpen(false)
+          setSearchSeed('')
+        }}
+      />
 
       {/* Right: Actions */}
       <div className="header__actions" role="toolbar" aria-label="Acciones rapidas">

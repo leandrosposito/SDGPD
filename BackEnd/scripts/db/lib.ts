@@ -35,7 +35,7 @@ export const SCHEMA_APP_ROLE: Record<SchemaName, string> = { sdgpd: 'sdgpd_app',
  * Los default privileges conceden también UPDATE y DELETE a toda tabla nueva, y las migraciones no
  * pueden nombrar roles, así que la revocación la aplican setup.ts y migrate.ts después de cada corrida.
  */
-export const APPEND_ONLY_TABLES = ['audit_log'] as const
+export const APPEND_ONLY_TABLES = ['audit_log', 'inventory_movements'] as const
 
 export async function enforceAppendOnly(client: pg.Client, schema: SchemaName): Promise<void> {
   const role = client.escapeIdentifier(SCHEMA_APP_ROLE[schema])

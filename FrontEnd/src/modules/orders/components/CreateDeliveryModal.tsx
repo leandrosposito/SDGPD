@@ -7,6 +7,7 @@ import type { Order } from '@/shared/types/order.types'
 import type { Delivery } from '@/shared/types/logistics.types'
 import { asBranchId } from '@/shared/types/ids.types'
 import { createDelivery } from '@/modules/logistics/services/deliveries.service'
+import { isHttpService } from '@/shared/api/httpClient'
 import './CreateDeliveryModal.css'
 
 // ============================================================
@@ -111,7 +112,12 @@ export const CreateDeliveryModal: FC<CreateDeliveryModalProps> = ({
       const message =
         result.reason === 'order-not-confirmado'
           ? 'Solo un pedido confirmado puede generar una entrega.'
-          : 'No se encontró el pedido.'
+          : result.reason === 'insufficient-stock'
+            ? `No alcanza el stock disponible en la sucursal${result.detail ? `: ${result.detail}` : '.'}`
+            : result.reason === 'rejected'
+              ? (result.detail ??
+                'El servidor rechazó la entrega (revisá lo pendiente del pedido).')
+              : 'No se encontró el pedido.'
       toast.error(message)
     } catch {
       toast.error('No se pudo crear la entrega.')
@@ -171,16 +177,20 @@ export const CreateDeliveryModal: FC<CreateDeliveryModalProps> = ({
             placeholder="09:00 - 11:00"
           />
         </label>
-        <label className="create-delivery__field">
-          Zona
-          <select value={zone} onChange={e => setZone(e.target.value as Delivery['zone'])}>
-            {ZONES.map(z => (
-              <option key={z} value={z}>
-                {z}
-              </option>
-            ))}
-          </select>
-        </label>
+        {/* Con 'deliveries' por http la zona sale del cliente del pedido y el contrato no tiene monto a
+            cobrar (PENDIENTES #31): esos dos campos no se piden. */}
+        {!isHttpService('deliveries') && (
+          <label className="create-delivery__field">
+            Zona
+            <select value={zone} onChange={e => setZone(e.target.value as Delivery['zone'])}>
+              {ZONES.map(z => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="create-delivery__field">
           Prioridad
           <select
@@ -194,15 +204,17 @@ export const CreateDeliveryModal: FC<CreateDeliveryModalProps> = ({
             ))}
           </select>
         </label>
-        <label className="create-delivery__field">
-          Monto a cobrar
-          <input
-            type="number"
-            min={0}
-            value={collectionAmount}
-            onChange={e => setCollectionAmount(Number(e.target.value))}
-          />
-        </label>
+        {!isHttpService('deliveries') && (
+          <label className="create-delivery__field">
+            Monto a cobrar
+            <input
+              type="number"
+              min={0}
+              value={collectionAmount}
+              onChange={e => setCollectionAmount(Number(e.target.value))}
+            />
+          </label>
+        )}
       </div>
     </Modal>
   )

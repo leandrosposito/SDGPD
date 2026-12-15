@@ -3,14 +3,11 @@ import { parseHttpServices, type ServiceName } from './serviceModes'
 import { getAccessToken, notifySessionExpired, setAccessToken } from '@/shared/auth/tokenStore'
 
 // ============================================================
-// httpClient — Punto unico por el que pasa toda peticion del
-// frontend (A1/A3/A7/D1, DECISIONES_TECNICAS.md, tanda de
-// escalabilidad). Hoy resuelve en modo mock (VITE_API_MODE=mock,
-// default): simula latencia de red y, opcionalmente, una tasa de
-// fallo, y llama al resolver `mock` que le pasa cada service. El dia
-// que exista backend, VITE_API_MODE=http hace que el mismo
-// httpClient.request(...) arme un fetch() real contra VITE_API_BASE_URL
-// — ningun call-site de ningun service cambia, solo esta variable.
+// httpClient — Punto unico por el que pasa toda peticion del frontend.
+// En desarrollo, el default es mock; en produccion, los services que el
+// backend declara disponibles usan HTTP automaticamente. VITE_API_MODE=http
+// sigue como escape global para probar todos los services contra un backend
+// completo — ningun call-site de ningun service necesita cambiar.
 //
 // Politica de resiliencia (unica, no una por service):
 // - Timeout por defecto 15s (config.timeoutMs lo puede sobreescribir).
@@ -45,11 +42,10 @@ import { getAccessToken, notifySessionExpired, setAccessToken } from '@/shared/a
 // import.meta.env, para poder ejercitarla con `node` (BE-0b). Aca solo
 // se lee la configuracion de Vite.
 //
-// BE-1b: el modo es POR SERVICE. VITE_HTTP_SERVICES (serviceModes.ts) es
-// el UNICO lugar que dice que services van por http contra el backend; el
-// resto sigue en mock. VITE_API_MODE=http (modo global, de antes de BE-1b)
-// se conserva solo como escape para probar TODO contra un backend completo:
-// hoy romperia los modulos que el backend todavia no sirve.
+// BE-1b: el modo es POR SERVICE. VITE_HTTP_SERVICES puede limitar que
+// services van por HTTP; en produccion, si no se define, se habilitan todos
+// los de CONNECTABLE_SERVICES. Los demas siguen en mock. VITE_API_MODE=http
+// se conserva como escape para probar TODO contra un backend completo.
 // VITE_API_BASE_URL: por defecto '/api', el prefijo global del backend, en el
 // mismo origen (en desarrollo, el proxy de Vite lo manda al backend sin
 // reescribir la ruta; ver vite.config.ts).
@@ -58,7 +54,8 @@ export type { HttpMethod, HttpRequestConfig } from './httpClientCore'
 const API_MODE = (import.meta.env.VITE_API_MODE as string | undefined) ?? 'mock'
 
 export const httpServices: ReadonlySet<ServiceName> = parseHttpServices(
-  import.meta.env.VITE_HTTP_SERVICES as string | undefined
+  import.meta.env.VITE_HTTP_SERVICES as string | undefined,
+  import.meta.env.MODE
 )
 
 export function isHttpService(service: ServiceName): boolean {

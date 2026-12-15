@@ -1,3 +1,4 @@
+import type { Money } from '@/shared/utils/money'
 import type { Order, OrderStatus } from '@/shared/types/order.types'
 import type { OrderLineId } from '@/shared/types/ids.types'
 import type { DateRangeQueryFilters } from '@/shared/types/pagination.types'
@@ -34,6 +35,9 @@ export interface OrdersAggregates {
   preparingCount: number
   dispatchedCount: number
   todayBilling: number
+  // Solo con 'orders' por http (BE-5, C6): la facturacion de hoy por moneda (el servidor no suma
+  // monedas distintas). `todayBilling` queda en 0 en ese modo y la tarjeta muestra esta lista.
+  todayBillingByCurrency?: Money[]
 }
 
 export type CreateOrderResult =
@@ -50,7 +54,12 @@ export type CreateOrderResult =
 // prohibido CANCELAR un pedido ya entregado (regla de negocio propia
 // de cancelar, no de avanzar).
 export type OrderStatusTransitionReason =
-  'not-found' | 'terminal-status' | 'has-active-deliveries' | 'invalid-status-for-cancel'
+  | 'not-found'
+  | 'terminal-status'
+  | 'has-active-deliveries'
+  | 'invalid-status-for-cancel'
+  // BE-5: con 'orders' por http el estado legado se deriva, no se avanza a mano.
+  | 'derived-status'
 
 export interface OrderStatusTransitionResult {
   success: boolean

@@ -88,6 +88,7 @@ export const drivers = pgTable(
   t => [
     unique('drivers_empresa_id_id_uk').on(t.empresaId, t.id),
     foreignKey({ name: 'drivers_usuario_fk', columns: [t.empresaId, t.usuarioId], foreignColumns: [users.empresaId, users.id] }),
+    index('drivers_usuario_idx').on(t.empresaId, t.usuarioId),
     index('drivers_empresa_nombre_idx').on(t.empresaId, t.nombre),
   ],
 )

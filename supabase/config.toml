@@ -1,0 +1,4 @@
+project_id = "ajtapxorklvuizxmokcz"
+
+[functions.password-hasher]
+verify_jwt = false

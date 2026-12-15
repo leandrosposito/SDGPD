@@ -2,7 +2,20 @@ import type { Delivery } from '@/shared/types/logistics.types'
 import type { DeliveryId, OrderId, BranchId } from '@/shared/types/ids.types'
 import type { DeliveryNote } from '@/shared/types/deliveryNote.types'
 import type { DeliveryQueryFilters } from './deliveries.types'
-import { findDelivery, listDeliveries, listDeliveryNotes } from './deliveries.store'
+import { isHttpService } from '@/shared/api/httpClient'
+import {
+  confirmReturnHttp,
+  getDeliveryByIdHttp,
+  getDeliveryNotesHttp,
+  type ConfirmReturnResult,
+} from './deliveries.http'
+import type { ConfirmReturnLineInput } from './deliveries.wire'
+import {
+  findDelivery,
+  listDeliveries,
+  listDeliveryNotes,
+  updateDeliveryNote,
+} from './deliveries.store'
 import { matchesScope } from './deliveries.scope'
 
 // ------------------------------------------------------------
@@ -89,4 +102,62 @@ export function getDeliveryNotesForDelivery(
 ): DeliveryNote[] {
   void empresaId
   return listDeliveryNotes().filter(note => note.deliveryId === deliveryId)
+}
+
+// Remitos de una entrega para la pantalla (historial): con 'deliveries' por http salen de GET
+// /delivery-notes; en mock, del store (la version sincronica de arriba sigue para las llamadas
+// internas del mock).
+export async function fetchDeliveryNotesForDelivery(
+  empresaId: string,
+  deliveryId: DeliveryId,
+  signal?: AbortSignal
+): Promise<DeliveryNote[]> {
+  if (isHttpService('deliveries')) return getDeliveryNotesHttp(deliveryId, signal)
+  return structuredClone(getDeliveryNotesForDelivery(empresaId, deliveryId))
+}
+
+// Accion de DEPOSITO (ADR-BE-009, sub-decision 6): confirma lo rechazado que volvio a la sucursal
+// (recibido a stock disponible o a cuarentena, y/o faltante). Se puede confirmar en partes. En mock
+// solo baja lo que falta confirmar del remito: no mueve el stock del mock.
+export async function confirmDeliveryNoteReturn(
+  noteId: string,
+  lines: readonly ConfirmReturnLineInput[],
+  notes: string
+): Promise<ConfirmReturnResult> {
+  if (isHttpService('deliveries')) return confirmReturnHttp(noteId, lines, notes)
+  const note = listDeliveryNotes().find(n => n.id === noteId)
+  if (!note) return { success: false, reason: 'not-found' }
+  // En mock el id de la linea del remito es su orderLineId (las lineas no tienen id propio).
+  for (const input of lines) {
+    const line = note.lines.find(l => (l.id ?? l.orderLineId) === input.noteLineId)
+    const pending = line?.pendingReturnQuantity ?? line?.cantidadEnTransitoDeRetorno ?? 0
+    if (!line || input.receivedQuantity + input.missingQuantity > pending) {
+      return { success: false, reason: 'over-return' }
+    }
+  }
+  const updated: DeliveryNote = {
+    ...note,
+    lines: note.lines.map(line => {
+      const input = lines.find(l => (line.id ?? line.orderLineId) === l.noteLineId)
+      if (!input) return line
+      const pending = line.pendingReturnQuantity ?? line.cantidadEnTransitoDeRetorno ?? 0
+      return {
+        ...line,
+        pendingReturnQuantity: pending - input.receivedQuantity - input.missingQuantity,
+      }
+    }),
+  }
+  updateDeliveryNote(updated)
+  return { success: true, note: structuredClone(updated) }
+}
+
+// Una entrega completa para la pantalla (lineas, historial, version): con 'deliveries' por http sale
+// de GET /deliveries/{id} (el listado trae solo la fila); en mock, del store.
+export async function fetchDeliveryDetail(
+  deliveryId: DeliveryId,
+  signal?: AbortSignal
+): Promise<Delivery | undefined> {
+  if (isHttpService('deliveries')) return getDeliveryByIdHttp(deliveryId, signal)
+  const found = findDelivery(deliveryId)
+  return found ? structuredClone(found) : undefined
 }

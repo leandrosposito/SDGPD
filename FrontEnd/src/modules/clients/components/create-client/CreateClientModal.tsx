@@ -1,6 +1,7 @@
 import { useEffect, useState, type FC } from 'react'
 import { toast } from 'sonner'
 import { Modal } from '@/shared/components/ui/Modal'
+import { ENABLED_MODULES } from '@/shared/config/modulesConfig'
 import { useCachedQuery, CACHE_STALE_TIME } from '@/shared/hooks/useCachedQuery'
 import { useSessionStore } from '@/shared/state/useSessionStore'
 import { fetchPriceLists } from '@/shared/api/price-lists/price-lists.service'
@@ -12,7 +13,7 @@ import { ClientGeneralTab } from './ClientGeneralTab'
 import { ClientLogisticsTab } from './ClientLogisticsTab'
 import { ClientCommercialTab } from './ClientCommercialTab'
 import { ClientSettingsTab } from './ClientSettingsTab'
-import './CreateClient.css'
+import '@/shared/components/ui/ModalForm.css'
 
 interface CreateClientModalProps {
   isOpen: boolean
@@ -70,9 +71,9 @@ export const CreateClientModal: FC<CreateClientModalProps> = ({
     ''
   const [condicionVenta, setCondicionVenta] = useState('Contado')
   const [limiteCredito, setLimiteCredito] = useState(0)
-  const [vendedor, setVendedor] = useState('Gonzalez, Maria')
+  const [vendedor, setVendedor] = useState('Usuario de Demostracion')
 
-  const [categoria, setCategoria] = useState('Kiosco')
+  const [categoria, setCategoria] = useState('Empresa / PyME')
   const [notas, setNotas] = useState('')
   const [isActive, setIsActive] = useState(true)
 
@@ -94,8 +95,8 @@ export const CreateClientModal: FC<CreateClientModalProps> = ({
     setListaPrecios('')
     setCondicionVenta('Contado')
     setLimiteCredito(0)
-    setVendedor('Gonzalez, Maria')
-    setCategoria('Kiosco')
+    setVendedor('Usuario de Demostracion')
+    setCategoria('Empresa / PyME')
     setNotas('')
     setIsActive(true)
   }
@@ -254,28 +255,30 @@ export const CreateClientModal: FC<CreateClientModalProps> = ({
       >
         {isSubmitting ? 'Guardando...' : 'Guardar'}
       </button>
-      <button
-        className="client-modal-btn client-modal-btn--special"
-        onClick={handleSaveAndOrder}
-        disabled={isSubmitting}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
+      {ENABLED_MODULES.orders && (
+        <button
+          className="client-modal-btn client-modal-btn--special"
+          onClick={handleSaveAndOrder}
+          disabled={isSubmitting}
         >
-          <path
-            d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        Guardar y Nuevo Pedido
-      </button>
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          Guardar y Nuevo Pedido
+        </button>
+      )}
     </div>
   )
 
@@ -294,17 +297,19 @@ export const CreateClientModal: FC<CreateClientModalProps> = ({
         >
           Informacion General
         </button>
-        <button
-          className={`client-tab ${activeTab === 'logistica' ? 'active' : ''}`}
-          onClick={() => setActiveTab('logistica')}
-        >
-          Logistica y Ubicacion
-        </button>
+        {ENABLED_MODULES.orders && (
+          <button
+            className={`client-tab ${activeTab === 'logistica' ? 'active' : ''}`}
+            onClick={() => setActiveTab('logistica')}
+          >
+            Logistica y Ubicacion
+          </button>
+        )}
         <button
           className={`client-tab ${activeTab === 'comercial' ? 'active' : ''}`}
           onClick={() => setActiveTab('comercial')}
         >
-          Configuracion Comercial
+          {ENABLED_MODULES.orders ? 'Configuracion Comercial' : 'Facturacion y Comercial'}
         </button>
         <button
           className={`client-tab ${activeTab === 'ajustes' ? 'active' : ''}`}
@@ -359,6 +364,8 @@ export const CreateClientModal: FC<CreateClientModalProps> = ({
             setLimiteCredito={setLimiteCredito}
             vendedor={vendedor}
             setVendedor={setVendedor}
+            direccionFiscal={direccionFiscal}
+            setDireccionFiscal={setDireccionFiscal}
           />
         )}
         {activeTab === 'ajustes' && (

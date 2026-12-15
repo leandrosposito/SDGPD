@@ -17,6 +17,7 @@ import type { ClientAccountDTO, ClientsPageDTO } from './dto'
 import { clientFromDTO, clientToDTO, clientFormInputToDTO, type ClientFormInput } from './mapper'
 import type { ClientsQueryFilters, ClientsSortField } from './clients.types'
 import { listClients, findClient, addClient, replaceClient } from './clients.store'
+import { cuitMatches } from './clients.filters'
 
 // ============================================================
 // DIRECTORIO DE CLIENTES — paginado server-side (Tanda 3d). Los
@@ -172,7 +173,7 @@ async function setClientActiveOnWire(
 function matchesDirectoryFilters(client: ClientAccount, filters: ClientsQueryFilters): boolean {
   const search = filters.search?.trim().toLowerCase()
   const matchesSearch =
-    !search || client.clientName.toLowerCase().includes(search) || client.cuit.includes(search)
+    !search || client.clientName.toLowerCase().includes(search) || cuitMatches(client.cuit, search)
   const matchesZone = !filters.zone || client.zone === filters.zone
   const matchesSeller = !filters.seller || client.sellerName === filters.seller
   const matchesStatus = !filters.status || client.status === filters.status
@@ -281,27 +282,6 @@ export async function exportClients(
   })
 }
 
-// Catalogo completo, sin paginar (Tanda 5, ADR-006/AUDIT_4_IDS_RELACIONES.md
-// hallazgo ALTO #1). Sigue existiendo para quien necesite TODO el catalogo (hoy
-// solo lo ejercita v17-clientes-inactivos.mjs): ningun selector lo usa desde BE-3,
-// que pasaron a searchClients (busqueda acotada, ADR-016). No usar para ninguna
-// vista de exhibicion de listado — para eso esta getClientsPage, que si pagina server-side.
-export async function fetchClientsCatalog(
-  empresaId: string,
-  signal?: AbortSignal
-): Promise<ClientAccount[]> {
-  if (isHttpService('clients')) {
-    return (await fetchAllClientsFromWire({}, undefined, signal)).items
-  }
-  return httpClient.request<ClientAccount[]>({
-    method: 'GET',
-    path: '/clients/catalog',
-    params: { empresaId },
-    signal,
-    mock: () => structuredClone(listClients()),
-  })
-}
-
 // ADR-016 (punto 2): la busqueda acotada que reemplaza al "catalogo completo" en el selector
 // de cliente del alta de pedido. Ordenada por razon social y con tope de resultados
 // (MAX_SEARCH_LIMIT = 50). `isActive` es parametro a proposito: el alta de pedido pide 'true'
@@ -342,7 +322,7 @@ export async function searchClients(
           .filter(
             c =>
               (query.isActive === undefined || c.isActive === query.isActive) &&
-              (!q || c.clientName.toLowerCase().includes(q) || c.cuit.toLowerCase().includes(q))
+              (!q || c.clientName.toLowerCase().includes(q) || cuitMatches(c.cuit, q))
           )
           .sort((a, b) => a.clientName.localeCompare(b.clientName) || a.id.localeCompare(b.id))
           .slice(0, limit)

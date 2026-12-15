@@ -13,7 +13,8 @@
 // Convencion para un store nuevo: llamar a registerResettableStore
 // una sola vez, en el mismo archivo del store, inmediatamente
 // despues de `export const use<Nombre>Store = create(...)`. Ver
-// modules/inventory/state/useReplenishmentStore.ts como referencia.
+// useReplenishmentStore (inventory) como referencia; desde BE-4 (2026-11-25) ese store ya no
+// existe (las solicitudes de reposicion son un service) y hoy no hay ningun store registrado.
 //
 // Nota: useDeliveriesStore (logistics) llegó a registrarse aca pero se
 // eliminó al migrar logistics a paginacion server-side — con branchId

@@ -5,7 +5,7 @@ import { ConflictError, NotFoundError } from '../http/errors.ts'
 import { nextNumber } from './counters.ts'
 import { newId } from './ids.ts'
 import { revokeUserRefreshTokens } from './refresh-tokens.ts'
-import { auditLog, type AuditAction, type DocumentSeries } from './schema/index.ts'
+import { auditLog, innovClientCrmProfiles, innovCompanyProfiles, type AuditAction, type DocumentSeries } from './schema/index.ts'
 import type { TenantTx } from './tenant-tx.ts'
 
 /** Tabla de negocio con `id` y `empresa_id`. */
@@ -123,6 +123,76 @@ export class CommandTx {
     const result = await this.#tx.delete(entity.table).where(eq(entity.table.id, id))
     if (result.rowCount !== 1) throw new NotFoundError(entity.name)
     await this.#audit('delete', entity, id, before, null)
+  }
+
+  /** Actualiza y audita una tabla INNOV sin columna `version` optimista. */
+  async updateUnversioned<T extends TenantTable>(
+    entity: AuditedEntity<T>,
+    id: string,
+    changes: Partial<InferInsertModel<T>>,
+  ): Promise<void> {
+    const before = await this.#row(entity, id, true)
+    if (before === undefined) throw new NotFoundError(entity.name)
+    const setValues = changes as Parameters<ReturnType<TenantTx['update']>['set']>[0]
+    const result = await this.#tx.update(entity.table).set(setValues).where(eq(entity.table.id, id))
+    if (result.rowCount !== 1) throw new NotFoundError(entity.name)
+    const after = await this.#row(entity, id, false)
+    if (after === undefined) throw new Error(`update en ${entity.name}: la fila desapareció`)
+    await this.#audit('update', entity, id, before, after)
+  }
+
+  /** Crea o actualiza el perfil de empresa INNOV con auditoria. */
+  async upsertCompanyProfile(values: InferInsertModel<typeof innovCompanyProfiles>): Promise<void> {
+    const existing = await this.#tx
+      .select()
+      .from(innovCompanyProfiles)
+      .where(eq(innovCompanyProfiles.empresaId, this.actor.empresaId))
+    if (existing.length === 0) {
+      await this.#tx.insert(innovCompanyProfiles).values({ ...values, empresaId: this.actor.empresaId })
+    } else {
+      await this.#tx
+        .update(innovCompanyProfiles)
+        .set({ ...values, empresaId: this.actor.empresaId })
+        .where(eq(innovCompanyProfiles.empresaId, this.actor.empresaId))
+    }
+    await this.#tx.insert(auditLog).values({
+      id: newId(),
+      empresaId: this.actor.empresaId,
+      userId: this.actor.userId,
+      action: existing.length === 0 ? 'create' : 'update',
+      entity: 'innov-company-profile',
+      entityId: this.actor.empresaId,
+      before: existing[0] ?? null,
+      after: { ...values, empresaId: this.actor.empresaId },
+      requestId: this.actor.requestId,
+    })
+  }
+
+  /** Crea o actualiza la ficha CRM extendida de un cliente con auditoria. */
+  async upsertClientCrmProfile(values: InferInsertModel<typeof innovClientCrmProfiles>): Promise<void> {
+    const existing = await this.#tx
+      .select()
+      .from(innovClientCrmProfiles)
+      .where(and(eq(innovClientCrmProfiles.empresaId, this.actor.empresaId), eq(innovClientCrmProfiles.clientId, values.clientId)))
+    if (existing.length === 0) {
+      await this.#tx.insert(innovClientCrmProfiles).values({ ...values, empresaId: this.actor.empresaId })
+    } else {
+      await this.#tx
+        .update(innovClientCrmProfiles)
+        .set({ ...values, empresaId: this.actor.empresaId })
+        .where(and(eq(innovClientCrmProfiles.empresaId, this.actor.empresaId), eq(innovClientCrmProfiles.clientId, values.clientId)))
+    }
+    await this.#tx.insert(auditLog).values({
+      id: newId(),
+      empresaId: this.actor.empresaId,
+      userId: this.actor.userId,
+      action: existing.length === 0 ? 'create' : 'update',
+      entity: 'innov-client-crm',
+      entityId: values.clientId,
+      before: existing[0] ?? null,
+      after: { ...values, empresaId: this.actor.empresaId },
+      requestId: this.actor.requestId,
+    })
   }
 
   /**

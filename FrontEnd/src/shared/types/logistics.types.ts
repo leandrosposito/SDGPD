@@ -11,7 +11,7 @@
 
 import type { Order } from './order.types'
 import type { Branch } from './session.types'
-import type { DeliveryId, DeliveryHistoryEventId, TripId, StopId } from './ids.types'
+import type { DeliveryId, DeliveryHistoryEventId, OrderLineId, TripId, StopId } from './ids.types'
 
 export type DeliveryStatus = 'CREADO' | 'EN_TRANSITO' | 'FINALIZADO' | 'REPROGRAMADO' | 'CANCELADO'
 
@@ -70,6 +70,14 @@ export interface ReprogramacionEvent {
   stopId?: StopId
 }
 
+// Linea de una entrega (BE-6): lo que se cargo al camion de una linea del pedido (ADR-BE-008).
+export interface DeliveryLineInfo {
+  orderLineId: OrderLineId
+  sku: string
+  name: string
+  dispatchedQuantity: number
+}
+
 export interface Delivery {
   id: DeliveryId
   orderId: Order['id']
@@ -90,4 +98,12 @@ export interface Delivery {
   // en PageResult. Opcional en el tipo porque el propio store interno
   // de deliveries.service.ts no lo lleva.
   allowedTransitions?: AllowedTransition[]
+  // Solo con 'deliveries' por http (BE-6). `fromServer` marca que el dato vino del servidor y que
+  // `collectionAmount` (0) NO es un cobro real: el contrato no lo trae (la pantalla muestra "—").
+  fromServer?: boolean
+  version?: number
+  orderNumber?: string
+  deliveryNoteId?: string
+  // Detalle de la entrega (solo en GET /deliveries/{id}, no en el listado).
+  lines?: DeliveryLineInfo[]
 }

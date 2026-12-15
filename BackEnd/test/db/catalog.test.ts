@@ -13,7 +13,7 @@ const FOREIGN_ROLES = ['public', 'anon', 'authenticated', 'service_role']
 const SCHEMAS = [DEV_SCHEMA, TEST_SCHEMA]
 const TABLE_PRIVILEGES = 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'
 /** Tablas append-only (scripts/db/lib.ts, APPEND_ONLY_TABLES): los roles de aplicación solo leen e insertan. */
-const APPEND_ONLY = ['audit_log']
+const APPEND_ONLY = ['audit_log', 'inventory_movements']
 
 type TableRow = {
   schema: string
@@ -141,9 +141,13 @@ describe('tablas append-only', () => {
     )
     expect(rows).toEqual([
       { role: DEV_ROLE, schema: DEV_SCHEMA, table: 'audit_log', privileges: 'SELECT,INSERT' },
+      { role: DEV_ROLE, schema: DEV_SCHEMA, table: 'inventory_movements', privileges: 'SELECT,INSERT' },
       { role: DEV_ROLE, schema: TEST_SCHEMA, table: 'audit_log', privileges: '' },
+      { role: DEV_ROLE, schema: TEST_SCHEMA, table: 'inventory_movements', privileges: '' },
       { role: TEST_ROLE, schema: DEV_SCHEMA, table: 'audit_log', privileges: '' },
+      { role: TEST_ROLE, schema: DEV_SCHEMA, table: 'inventory_movements', privileges: '' },
       { role: TEST_ROLE, schema: TEST_SCHEMA, table: 'audit_log', privileges: 'SELECT,INSERT' },
+      { role: TEST_ROLE, schema: TEST_SCHEMA, table: 'inventory_movements', privileges: 'SELECT,INSERT' },
     ])
   })
 })

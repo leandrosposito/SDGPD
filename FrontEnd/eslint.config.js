@@ -62,7 +62,7 @@ const BRANDED_ID_CAST_RULES = [
 ]
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', '.cloudflare']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

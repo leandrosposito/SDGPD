@@ -22,6 +22,8 @@ export const IDEMPOTENT_REPLAY_HEADER = 'Idempotent-Replayed'
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 /** `/auth/*` queda exento (ADR-BE-005, resolución de la objeción 1): sin idempotencia y sin transacción de comando. */
 const AUTH_PREFIX = `${apiPath('/auth')}/`
+/** El contenido de archivos se autoriza con la URL firmada, sin sesión: tampoco es un comando (BE-7). */
+const FILES_PREFIX = `${apiPath('/files')}/`
 
 type CommandRequest = {
   method?: string
@@ -70,7 +72,7 @@ export class CommandInterceptor implements NestInterceptor {
     const method = request.method ?? ''
     if (!MUTATING_METHODS.has(method)) return next.handle()
     const route = routeTemplate(request)
-    if (route.startsWith(AUTH_PREFIX)) return next.handle()
+    if (route.startsWith(AUTH_PREFIX) || route.startsWith(FILES_PREFIX)) return next.handle()
 
     const actor = requireActor(request)
     const runHandler = async (tx: CommandTx): Promise<unknown> => {

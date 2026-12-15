@@ -9,23 +9,23 @@ import type { Driver } from '@/shared/types/driver.types'
 export const DRIVERS_MOCK_DATA: Driver[] = [
   {
     id: asDriverId('drv-001'),
-    nombre: 'Carlos Fernandez',
+    nombre: 'Chofer Demo 1',
     licencia: 'B-1234567',
-    telefono: '+54 11 5551-0001',
+    telefono: '+54 11 0000-0001',
     activo: true,
   },
   {
     id: asDriverId('drv-002'),
-    nombre: 'Marina Gomez',
+    nombre: 'Chofer Demo 2',
     licencia: 'B-2345678',
-    telefono: '+54 11 5551-0002',
+    telefono: '+54 11 0000-0002',
     activo: true,
   },
   {
     id: asDriverId('drv-003'),
-    nombre: 'Julian Ibarra',
+    nombre: 'Chofer Demo 3',
     licencia: 'C-3456789',
-    telefono: '+54 11 5551-0003',
+    telefono: '+54 11 0000-0003',
     activo: true,
   },
 ]

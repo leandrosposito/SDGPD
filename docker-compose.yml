@@ -1,0 +1,27 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: BackEnd/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./BackEnd/.env
+    environment:
+      DATABASE_CA_CERT: /run/secrets/supabase-ca.crt
+    ports:
+      - '3000:3000'
+    volumes:
+      - type: bind
+        source: ${SUPABASE_CA_CERT:?Set SUPABASE_CA_CERT to the local path of Supabase's CA certificate}
+        target: /run/secrets/supabase-ca.crt
+        read_only: true
+
+  frontend:
+    build:
+      context: .
+      dockerfile: FrontEnd/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - '8080:80'

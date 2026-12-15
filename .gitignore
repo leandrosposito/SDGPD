@@ -24,3 +24,10 @@ Documentacion/**/*.pdf
 
 # Salida de Graphify (herramienta externa de análisis, piloto 2026-10-09) — se regenera, no se versiona
 graphify-out/
+
+# Storage local de archivos (desarrollo, BE-7)
+BackEnd/.data/
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/

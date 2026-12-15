@@ -5,7 +5,8 @@ import type { DeliveryNote, DeliveryNoteLine } from '@/shared/types/deliveryNote
 import { puedeTransicionar, computeAllowedTransitions } from '@/shared/types/deliveryStatus.types'
 import { getMotivoCatalog } from '@/shared/api/motivos/motivos.service'
 import { MOTIVO_OTRO_CODIGO } from '@/shared/types/motivo.types'
-import { httpClient } from '@/shared/api/httpClient'
+import { httpClient, isHttpService } from '@/shared/api/httpClient'
+import { createDeliveryHttp, registerDeliveryHttp } from './deliveries.http'
 import { applyDeliveryToOrderLines, getOrderById } from '@/modules/orders/api/orders.service'
 // Tanda 10B: withIdempotency se extrajo a shared/utils/idempotency.ts
 // (antes vivia solo aca) para que trips.service.ts#registerPod pueda
@@ -37,6 +38,9 @@ export async function registrarEntrega(
   evidenciaIds: string[],
   creadoPor: string
 ): Promise<RegistrarEntregaResult> {
+  if (isHttpService('deliveries')) {
+    return registerDeliveryHttp(idempotencyKey, deliveryId, lines, evidenciaIds)
+  }
   return httpClient.request<RegistrarEntregaResult>({
     method: 'POST',
     path: `/deliveries/${deliveryId}/notes`,
@@ -174,6 +178,7 @@ export async function createDelivery(
   input: CreateDeliveryInput,
   quien: string
 ): Promise<CreateDeliveryResult> {
+  if (isHttpService('deliveries')) return createDeliveryHttp(idempotencyKey, orderId, input)
   return httpClient.request<CreateDeliveryResult>({
     method: 'POST',
     path: '/deliveries',

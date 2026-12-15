@@ -1,93 +1,43 @@
 import { type FC } from 'react'
+import { Ban, Pencil } from 'lucide-react'
 import type { CashTransaction } from '@/shared/types/cash.types'
 import { Table } from '@/shared/components/ui/Table'
 import { Badge } from '@/shared/components/ui/Badge'
+import { formatCashAmount, resolveTxCurrency } from '../api/cashCalculations'
+import { getCashCategoryDisplay } from '../cashCategoryLabels'
 import '../CashPage.css'
-import { formatCurrency } from '@/shared/utils/format'
 
 interface CashTransactionsTableProps {
   transactions: CashTransaction[]
+  onEdit?: (tx: CashTransaction) => void
+  onVoid?: (tx: CashTransaction) => void
 }
 
-// Tanda 3b: ya no ordena en memoria — cash.service.ts#getCashTransactionsPage
-// devuelve las transacciones ordenadas por hora descendente (mismo
-// orden que antes), server-side.
-export const CashTransactionsTable: FC<CashTransactionsTableProps> = ({ transactions }) => {
+export const CashTransactionsTable: FC<CashTransactionsTableProps> = ({
+  transactions,
+  onEdit,
+  onVoid,
+}) => {
   return (
     <div className="cash-transactions-table-wrapper">
       <Table
         data={transactions}
         keyExtractor={t => t.id}
+        emptyMessage="Todavía no tenés movimientos de caja registrados."
         columns={[
           {
-            header: 'Hora',
-            accessor: row => <span className="font-mono text-xs text-secondary">{row.time}</span>,
+            header: 'Fecha / Hora',
+            accessor: row => (
+              <span className="font-mono text-xs text-secondary">
+                {row.date ? `${row.date} ` : ''}
+                {row.time}
+              </span>
+            ),
           },
           {
-            header: 'Categoria',
+            header: 'Categoría',
             accessor: row => {
-              let label = ''
-              let variant: 'success' | 'danger' | 'warning' | 'primary' | 'neutral' = 'neutral'
-
-              switch (row.category) {
-                case 'sale':
-                  label = 'Venta'
-                  variant = 'success'
-                  break
-                case 'collection':
-                  label = 'Cobranza'
-                  variant = 'success'
-                  break
-                case 'supplier':
-                  label = 'Proveedor'
-                  variant = 'danger'
-                  break
-                case 'expense':
-                  label = 'Gasto'
-                  variant = 'danger'
-                  break
-                case 'advance':
-                  label = 'Anticipo'
-                  variant = 'warning'
-                  break
-                case 'cobro':
-                  label = 'Cobro a Cliente'
-                  variant = 'success'
-                  break
-                case 'anticipo_ingreso':
-                  label = 'Anticipo Recibido'
-                  variant = 'warning'
-                  break
-                case 'aporte':
-                  label = 'Aporte de Capital'
-                  variant = 'success'
-                  break
-                case 'otros_ingresos':
-                  label = 'Otros Ingresos'
-                  variant = 'success'
-                  break
-                case 'gasto':
-                  label = 'Gasto Operativo'
-                  variant = 'danger'
-                  break
-                case 'pago_proveedor':
-                  label = 'Pago a Proveedor'
-                  variant = 'danger'
-                  break
-                case 'retiro':
-                  label = 'Retiro Dueño'
-                  variant = 'danger'
-                  break
-                case 'anticipo_egreso':
-                  label = 'Anticipo Otorgado'
-                  variant = 'warning'
-                  break
-                case 'otros_egresos':
-                  label = 'Otros Egresos'
-                  variant = 'danger'
-                  break
-              }
-
+              const { label, variant } = getCashCategoryDisplay(row.category)
               return <Badge label={label} variant={variant} />
             },
           },
@@ -97,38 +47,7 @@ export const CashTransactionsTable: FC<CashTransactionsTableProps> = ({ transact
               <div
                 className={`cash-type-indicator ${row.type === 'income' ? 'text-success' : 'text-danger'}`}
               >
-                {row.type === 'income' ? (
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="16"
-                    height="16"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <line x1="12" y1="19" x2="12" y2="5"></line>
-                    <polyline points="5 12 12 5 19 12"></polyline>
-                  </svg>
-                ) : (
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="16"
-                    height="16"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                    <polyline points="19 12 12 19 5 12"></polyline>
-                  </svg>
-                )}
-                <span style={{ marginLeft: '0.25rem' }}>
-                  {row.type === 'income' ? 'Ingreso' : 'Egreso'}
-                </span>
+                <span>{row.type === 'income' ? '↑ Ingreso' : '↓ Egreso'}</span>
               </div>
             ),
           },
@@ -146,20 +65,78 @@ export const CashTransactionsTable: FC<CashTransactionsTableProps> = ({ transact
               ),
           },
           {
-            header: 'Descripcion',
-            accessor: 'description',
+            header: 'Descripción',
+            accessor: row => (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
+                <span
+                  style={{
+                    textDecoration: row.status === 'voided' ? 'line-through' : 'none',
+                    color: row.status === 'voided' ? 'var(--color-text-tertiary)' : undefined,
+                  }}
+                >
+                  {row.description || '—'}
+                </span>
+                {row.status === 'voided' && (
+                  <span style={{ fontSize: '0.7rem', color: 'var(--color-danger)' }}>
+                    Anulado: {row.voidReason || 'Sin motivo'}
+                  </span>
+                )}
+              </div>
+            ),
           },
           {
             header: 'Monto',
             align: 'right',
-            accessor: row => (
-              <span
-                className={`font-bold ${row.type === 'income' ? 'text-success' : 'text-danger'}`}
-              >
-                {row.type === 'income' ? '+' : '-'}
-                {formatCurrency(row.amount)}
-              </span>
-            ),
+            accessor: row => {
+              const currency = resolveTxCurrency(row)
+              const isVoided = row.status === 'voided'
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                  <span
+                    className={`font-bold ${isVoided ? 'text-tertiary' : row.type === 'income' ? 'text-success' : 'text-danger'}`}
+                    style={{ textDecoration: isVoided ? 'line-through' : 'none' }}
+                  >
+                    {row.type === 'income' ? '+' : '-'}
+                    {formatCashAmount(row.amount, currency)}
+                  </span>
+                  {isVoided && <Badge label="Anulado" variant="danger" />}
+                </div>
+              )
+            },
+          },
+          {
+            header: 'Acciones',
+            align: 'right',
+            accessor: row =>
+              row.status === 'voided' ? (
+                <span className="text-tertiary text-xs">Auditado</span>
+              ) : (
+                <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
+                  {onEdit && (
+                    <button
+                      type="button"
+                      className="client-btn-icon"
+                      title="Editar descripción o comprobante"
+                      aria-label="Editar movimiento"
+                      onClick={() => onEdit(row)}
+                    >
+                      <Pencil size={14} aria-hidden="true" />
+                    </button>
+                  )}
+                  {onVoid && (
+                    <button
+                      type="button"
+                      className="client-btn-icon"
+                      style={{ color: 'var(--color-danger)' }}
+                      title="Anular con motivo"
+                      aria-label="Anular movimiento"
+                      onClick={() => onVoid(row)}
+                    >
+                      <Ban size={14} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              ),
           },
         ]}
       />

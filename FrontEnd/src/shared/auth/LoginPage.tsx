@@ -67,10 +67,16 @@ export const LoginPage: FC = () => {
   return (
     <main className="login-page">
       <form className="login-card" onSubmit={onSubmit} noValidate aria-labelledby="login-title">
+        <div className="login-card__brand" aria-hidden="true">
+          <span className="login-card__brand-title">INNOV</span>
+          <span className="login-card__brand-sub">COMPANY</span>
+        </div>
         <h1 id="login-title" className="login-card__title">
-          SDGPD
+          SDPI
         </h1>
-        <p className="login-card__subtitle">Ingresa con tu cuenta</p>
+        <p className="login-card__subtitle">
+          Sistema de Gestión para INNOV · Ingresá con tu cuenta para continuar
+        </p>
 
         <label className="login-card__field">
           <span className="login-card__label">Email</span>

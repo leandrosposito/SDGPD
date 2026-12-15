@@ -10,7 +10,11 @@ import { derivePendingQuantity } from '@/shared/utils/orderFulfillment'
 import { getOrderById } from '@/modules/orders/api/orders.service'
 import { getMotivoCatalog } from '@/shared/api/motivos/motivos.service'
 import { MOTIVO_OTRO_CODIGO } from '@/shared/types/motivo.types'
-import { registrarEntrega, type RegistrarEntregaLineInput } from '../services/deliveries.service'
+import {
+  fetchDeliveryDetail,
+  registrarEntrega,
+  type RegistrarEntregaLineInput,
+} from '../services/deliveries.service'
 import './RegistrarEntregaModal.css'
 
 // ============================================================
@@ -102,6 +106,35 @@ export const RegistrarEntregaModal: FC<RegistrarEntregaModalProps> = ({
     }
   )
 
+  // BE-6: con 'deliveries' por http la fila de la lista no trae las lineas de la entrega. Lo que se
+  // registra es lo que se DESPACHO en esa entrega (entregada + rechazada = despachada, exacto), no
+  // lo pendiente del pedido.
+  const { data: detail, isLoading: isLoadingDetail } = useCachedQuery(
+    'delivery-detail',
+    delivery?.id ?? null,
+    signal => {
+      if (!delivery) throw new Error('RegistrarEntregaModal: detalle sin entrega.')
+      return fetchDeliveryDetail(delivery.id, signal)
+    },
+    {
+      enabled: isOpen && delivery?.fromServer === true,
+      staleTime: CACHE_STALE_TIME.OPERATIONAL,
+    }
+  )
+  const deliveryLines = detail?.lines
+
+  // Filas del formulario: con lineas de entrega, solo esas; sin ellas (mock), todo el pedido.
+  const rowItems = useMemo(() => {
+    if (!order) return []
+    if (!deliveryLines) return order.items
+    return order.items.filter(item => deliveryLines.some(l => l.orderLineId === item.id))
+  }, [order, deliveryLines])
+
+  function pendingOf(item: NonNullable<typeof order>['items'][number]): number {
+    const line = deliveryLines?.find(l => l.orderLineId === item.id)
+    return line ? line.dispatchedQuantity : derivePendingQuantity(item)
+  }
+
   const { data: motivoCatalog = [], error: motivoCatalogError } = useCachedQuery(
     'motivo-catalog',
     'rechazo',
@@ -133,14 +166,14 @@ export const RegistrarEntregaModal: FC<RegistrarEntregaModalProps> = ({
         return
       }
       const initial: Record<string, LineDraft> = {}
-      for (const item of order.items) {
-        const pending = derivePendingQuantity(item)
+      for (const item of rowItems) {
+        const pending = pendingOf(item)
         initial[item.id] = { entregar: pending, rechazar: 0, motivoCodigo: '', motivoOtroTexto: '' }
       }
       setDrafts(initial)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo debe re-seedear cuando cambia el pedido/se abre, no en cada cambio de `evidence`
-  }, [isOpen, order])
+  }, [isOpen, order, rowItems])
 
   const hasAnyRejection = useMemo(() => Object.values(drafts).some(d => d.rechazar > 0), [drafts])
 
@@ -171,7 +204,7 @@ export const RegistrarEntregaModal: FC<RegistrarEntregaModalProps> = ({
   async function handleConfirm() {
     if (!order || !delivery || !empresaId) return
 
-    const lines: RegistrarEntregaLineInput[] = order.items
+    const lines: RegistrarEntregaLineInput[] = rowItems
       .map(item => {
         const draft = drafts[item.id]
         return {
@@ -257,7 +290,15 @@ export const RegistrarEntregaModal: FC<RegistrarEntregaModalProps> = ({
             ? 'No se cargó ninguna línea.'
             : result.reason === 'motivo-invalido'
               ? 'Revisá los motivos de rechazo cargados.'
-              : 'No se encontró la entrega.'
+              : result.reason === 'incomplete-lines'
+                ? 'Falta cargar una línea de la entrega: cada línea tiene que decir cuánto se entregó o rechazó.'
+                : result.reason === 'quantity-mismatch'
+                  ? 'En cada línea, entregada más rechazada tiene que ser exactamente lo despachado en esta entrega.'
+                  : result.reason === 'evidence-required'
+                    ? 'Al menos un motivo de rechazo exige evidencia adjunta.'
+                    : result.reason === 'rejected'
+                      ? (result.detail ?? 'El servidor rechazó el registro de la entrega.')
+                      : 'No se encontró la entrega.'
       toast.error(message)
     } catch {
       toast.error('No se pudo registrar la entrega.')
@@ -286,7 +327,13 @@ export const RegistrarEntregaModal: FC<RegistrarEntregaModalProps> = ({
             type="button"
             className="registrar-entrega__confirm"
             onClick={handleConfirm}
-            disabled={isSaving || isLoadingOrder || !order || evidenceMissing}
+            disabled={
+              isSaving ||
+              isLoadingOrder ||
+              !order ||
+              evidenceMissing ||
+              (delivery.fromServer === true && (isLoadingDetail || !deliveryLines))
+            }
             title={
               evidenceMissing
                 ? 'Este rechazo exige evidencia adjunta antes de confirmar.'
@@ -315,8 +362,8 @@ export const RegistrarEntregaModal: FC<RegistrarEntregaModalProps> = ({
               </tr>
             </thead>
             <tbody>
-              {order.items.map(item => {
-                const pending = derivePendingQuantity(item)
+              {rowItems.map(item => {
+                const pending = pendingOf(item)
                 const draft = drafts[item.id] ?? {
                   entregar: pending,
                   rechazar: 0,

@@ -144,29 +144,29 @@ isHttpService('suppliers') ?
 
 ## 4. Modo mock vs modo http (`serviceModes`)
 
-**Regla simple:** por defecto **todo es mock**. Un service solo va por http si lo declarás en la variable `VITE_HTTP_SERVICES` (en `FrontEnd/.env.local`).
+**Regla simple:** en desarrollo y demo, por defecto **todo es mock**. En el build `production`, si no se define `VITE_HTTP_SERVICES`, se conectan por HTTP todos los services de `CONNECTABLE_SERVICES`; un valor explícito limita la lista. Así la publicación real no cae silenciosamente en datos mock.
 
 Archivo: `src/shared/api/serviceModes.ts`.
 
 | Pieza | Línea | Qué hace |
 |---|---|---|
-| `CONNECTABLE_SERVICES` | `:24` | La lista de services que el backend ya sirve: `auth`, `session`, `users`, `roles`, `branches`, `suppliers`, `vehicles`, `drivers`, `motivos` y, desde BE-3, `products`, `clients` y `price-lists`. |
+| `CONNECTABLE_SERVICES` | `:24` | La lista permitida de services que el backend declara disponibles: autenticación, usuarios/roles/sucursales, maestros, stock, reposición, pedidos, entregas e `innov`. |
 | `ServiceName` | `:39` | Tipo derivado de esa lista. |
-| `parseHttpServices(raw)` | `:52` | Convierte `"auth,session,suppliers"` en un `Set`. **Falla fuerte** (la app no arranca) si hay un nombre desconocido, si `auth` y `session` no van juntos, o si declarás `users/roles/branches/suppliers/vehicles/drivers/motivos/products/clients/price-lists` sin `auth` (necesitan el token). |
+| `parseHttpServices(raw, mode)` | `:52` | Convierte la lista en un `Set`; en `production`, sin lista o vacía, usa todos los `CONNECTABLE_SERVICES`. **Falla fuerte** si hay un nombre desconocido, si `auth` y `session` no van juntos o si falta `auth` para servicios protegidos. |
 
 Dónde se usa:
 
-- `httpClient.ts:60` — `httpServices` (el `Set` ya parseado) y `isHttpService(service)` (`:64`): devuelve `true` si `VITE_API_MODE=http` (escape global, solo para probar contra un backend completo) o si el service está en el `Set`.
+- `httpClient.ts:60` — `httpServices` (el `Set` ya parseado) y `isHttpService(service)` (`:64`): devuelve `true` si `VITE_API_MODE=http` (escape global) o si el service está en el `Set`.
 - `httpClientCore.ts` — cada request declara su `service`; si está en el `Set` va por `fetch`, si no ejecuta su `mock:`.
 - Cada service conectado pregunta `isHttpService('suppliers')` (o `vehicles`, `drivers`, `motivos`, `users`, `roles`, `branches`) y elige un camino; el otro camino queda intacto. `useSessionStore` pregunta por `auth` (`AUTH_IS_HTTP`, `useSessionStore.ts:37`).
 
-**Ejemplo de `.env.local` para trabajar contra el backend (BE-2 y BE-3):**
+**Ejemplo de `.env.local` para probar explícitamente los services disponibles:**
 
 ```
-VITE_HTTP_SERVICES=auth,session,users,roles,branches,suppliers,vehicles,drivers,motivos,products,clients,price-lists
+VITE_HTTP_SERVICES=auth,session,users,roles,branches,suppliers,vehicles,drivers,motivos,products,clients,price-lists,stock,replenishment,orders,deliveries,innov
 ```
 
-Con eso aparece la pantalla de login y los datos de proveedores, vehículos, choferes, motivos, usuarios, productos, clientes y listas de precios vienen de la base. Todo lo demás (pedidos, stock, cuentas corrientes, entregas, viajes...) sigue en mock. **Sin la variable no hay login** y se usa la sesión mock (un admin con todos los permisos).
+En desarrollo, esa lista activa login y los services HTTP; sin ella se usa el mock y no aparece el login. En producción, el login y todos los services disponibles se activan automáticamente. Las pantallas que todavía no tienen un service HTTP siguen en mock.
 
 Otras variables de entorno que lee `httpClient.ts`: `VITE_API_BASE_URL`, `VITE_MOCK_LATENCY_MS`, `VITE_MOCK_FAILURE_RATE`, `VITE_API_DEBUG=true` (loguea cada request en consola), y `VITE_DEV_PROXY_TARGET` (la lee `vite.config.ts`, a dónde proxia `/api` en desarrollo; por defecto `http://localhost:3000`).
 
@@ -244,7 +244,7 @@ Todo lo de login y permisos (BE-1b). Con auth en mock, casi nada de esto hace al
 |---|---|---|
 | `useSessionStore` | `useSessionStore.ts:103` | La sesión: `session` (empresa, usuario, rol, permisos, sucursales), `activeBranchId` (la sucursal elegida, recordada en `localStorage`), `status` (`idle`/`loading`/`authenticated`/`unauthenticated`/`error`). Acciones: `loadSession` (idempotente; con auth http intenta un refresh por cookie y después pide `/auth/session`), `login`, `logout`, `refreshSession`, `setActiveBranch` (devuelve `{success, reason}` y resetea los stores de módulo). Al cerrar sesión o expirar el refresh: `queryClient.clear()` + `resetAllStores()`. `AUTH_IS_HTTP` en `:37`. |
 | `resettableStores` | `resettableStores.ts:29` `registerResettableStore`, `:33` `resetAllStores` | Un registro: cada store de módulo se anota al crearse y `useSessionStore` solo conoce esta función (así `shared/` no importa de `modules/`). `queryClient.ts` también se registra (invalida todo al cambiar de sucursal). |
-| `useReplenishmentStore` | `modules/inventory/state/useReplenishmentStore.ts:34` | El otro store: qué productos tienen una reposición "solicitada". Lo usa `TabLowStock`. |
+| ~~`useReplenishmentStore`~~ | borrado en BE-4 (2026-11-25) | Las solicitudes de reposición son ahora `shared/api/replenishment/replenishment.service.ts` (mock en memoria o `/replenishment-requests` por http). `TabLowStock` lee `openReplenishmentRequestId` de la fila. |
 
 Los componentes leen la sesión así: `useSessionStore(s => s.session?.company.id)`. **Ojo:** un selector nunca debe crear objetos o arreglos nuevos (`?? []`, `.map`...): el lint avisa.
 
@@ -357,7 +357,7 @@ Ruta `/clientes`. **Alcance: empresa**. Mock (a conectar en BE-3). Tiene **3 pes
 | `ClientsPage.tsx:79` | Pestaña activa, búsqueda (debounce), zona/vendedor/estado y el alta/edición, todo en la URL (`tab`, `q`, `zone`, `seller`, `status`). Zona/vendedor/estado solo aplican al Directorio. |
 | `api/clients.service.ts` | Solo **re-exporta** la API pública (los importadores no cambian). |
 | `api/clients.store.ts:22-35` | **El store único** (`listClients`, `findClient`, `addClient`, `replaceClient`). Está en forma de **dominio** (no DTO) a propósito: la lógica de morosos lo lee directo y su cache se invalida **por igualdad de referencia** contra este arreglo. Nunca se exporta el arreglo. |
-| `api/clients.directory.ts` | Directorio: `getClientsPage` `:202`, `exportClients` `:253`, `fetchClientsCatalog` `:289` (catálogo completo; ya ningún selector lo usa), `searchClients` `:316` (la búsqueda acotada del selector de cliente, ADR-016), `getClientById` `:361`, `createClient` `:395`, `updateClient` `:436`. **Con `clients` por http solo se conecta el maestro** (BE-3): el saldo, la deuda y el estado de cuenta llegan con BE-9, así que valen cero y el estado es `al-dia`; Cuentas Corrientes y Morosos siguen leyendo el store mock. El contrato no tiene filtro por vendedor: el Directorio no lo aplica por http. |
+| `api/clients.directory.ts` | Directorio: `getClientsPage` `:202`, `exportClients` `:253`, `searchClients` `:316` (la búsqueda acotada del selector de cliente, ADR-016), `getClientById` `:361`, `createClient` `:395`, `updateClient` `:436`. **Con `clients` por http solo se conecta el maestro** (BE-3): el saldo, la deuda y el estado de cuenta llegan con BE-9, así que valen cero y el estado es `al-dia`; Cuentas Corrientes y Morosos siguen leyendo el store mock. El contrato no tiene filtro por vendedor: el Directorio no lo aplica por http. |
 | `api/clients.accounts.ts` | Cuentas corrientes: `getClientAccountsPage` `:73`, `exportClientAccounts` `:108`. |
 | `api/clients.overdue.ts` | Morosos (imputación FIFO de pagos contra facturas, tramos de aging, cache por referencia): `getOverdueClientsPage` `:354`, `exportOverdueClients` `:414`. **Lógica intocable, copiada literal** de una versión anterior. |
 | `api/clients.filters.ts:1` | `matchesSearch` (nombre/CUIT), compartido entre pestañas. |
@@ -396,7 +396,7 @@ Ruta `/inventario`. Mezcla alcances: el **catálogo** de productos es de empresa
 |---|---|
 | `InventoryPage.tsx:82` | Pestañas + botones de alta (Nuevo Producto, Registrar Compra) condicionados con `usePermission('inventory', ...)`. Carga catálogo y proveedores con `useCachedQuery`. |
 | `components/TabStockCurrent.tsx:77` | **Stock Actual** (`getStockedProductsPage`, KPIs de stock). El alta/edición/baja de productos se hace con `ProductFormModal` y los lotes con `ProductLotsPanel`, **ambos montados por `InventoryPage`**. |
-| `components/TabLowStock.tsx:64` | **Bajo Stock Mínimo**, usa `getLowStockPage` y `useReplenishmentStore` (solicitar reposición). |
+| `components/TabLowStock.tsx:64` | **Bajo Stock Mínimo**, usa `getLowStockPage` y `replenishment.service` (solicitar y cancelar la reposición). |
 | `components/TabPurchases.tsx:55` | **Reposición**: sugerencias de compra por sucursal; "Generar OC" crea una orden en Compras. |
 | `components/TabMovements.tsx:62` | **Movimientos** de stock. |
 | `components/TabProductHistory.tsx:61` | **Historial del producto** (auditoría de eventos). |
@@ -407,7 +407,7 @@ Ruta `/inventario`. Mezcla alcances: el **catálogo** de productos es de empresa
 | `components/StockAdjustmentModal.tsx` | **Huérfano**: nadie lo monta (PENDIENTES #11). |
 | `components/ProductSearchBar.tsx` | Buscador de las pestañas. |
 | `api/movements/`, `api/product-history/`, `api/purchase-suggestions/` | 3 sub-dominios independientes, cada uno con `dto.ts`, `mapper.ts` y service (`getMovementsPage` `:79`, `getProductHistoryPage` `:83`, `getPurchaseSuggestionsPage` `:53`, más sus `export…`). `purchase-suggestions/filterSort.ts` tiene el filtro/orden/paginación puro. |
-| `state/useReplenishmentStore.ts:34` | El store de reposiciones solicitadas. |
+| ~~`state/useReplenishmentStore.ts`~~ | Borrado en BE-4 (ver arriba). |
 
 El service de productos **no vive acá** sino en `shared/api/products/` (ver 5.1), porque lo consumen otros módulos.
 

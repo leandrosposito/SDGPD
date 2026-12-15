@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-10-08 (tanda BE-0a). ADR-BE-001, sub-decisión 3, y ADR-BE-002, sub-decisiones 8 a 12.
 
-Supabase se usa **solo como Postgres administrado**: nada de Auth, ni de la API de datos (PostgREST), ni de Storage, ni de la CLI de Supabase. Este documento no tiene ningún valor real: ni ref, ni host, ni contraseñas. Los valores viven solo en `BackEnd/.env` (no versionado) y en las variables de entorno de la máquina.
+Supabase provee PostgreSQL administrado para los datos de negocio y Storage para archivos privados; para Cloudflare Workers también se usa una Edge Function separada (`password-hasher`) que calcula Argon2id. SDPI no usa Supabase Auth ni PostgREST. La CLI de Supabase se usa para desplegar esa función, no para administrar la base. Las credenciales de servidor viven en `BackEnd/.env` (no versionado) o como secretos de Cloudflare; nunca en el frontend ni en el repositorio.
 
 ## 1. Qué crear en Supabase
 
@@ -11,8 +11,13 @@ Supabase se usa **solo como Postgres administrado**: nada de Auth, ni de la API 
 3. **El certificado CA del proyecto**: Project Settings › Database › SSL Configuration › Download certificate. Guardalo **fuera del repo**.
 4. **La contraseña de `postgres`**: Project Settings › Database. Si alguna vez se pegó en un chat o en un archivo, reseteala.
 5. **El host del session pooler**: botón Connect › Session pooler. Usá el **puerto 5432**, no el 6543 del transaction pooler: `set_config(..., true)` necesita la transacción entera en la misma conexión. El host directo del proyecto puede resolver solo a IPv6. Si tu red no tiene IPv6, el pooler es la única opción. Con el pooler, cada usuario es `<rol>.<project-ref>`.
+6. **Un bucket privado de Storage** con ID `sdpi-files`. No habilites acceso público: la API valida la sesión/URL firmada y usa la clave de servidor para leer y escribir.
 
 ## 2. Variables de entorno
+
+### PostgreSQL y Storage
+
+PostgreSQL se conecta directamente por el pooler de sesión y se autentica con su contraseña PostgreSQL. Los archivos usan Supabase Storage mediante `@supabase/supabase-js`; `SUPABASE_SECRET_KEY` solo vive en el backend o como secreto del Worker. Esta clave tiene acceso elevado y omite RLS, por lo que la API mantiene la autorización y nunca la expone al frontend.
 
 **De la máquina** (no van en ningún archivo del repo):
 
@@ -31,6 +36,9 @@ Supabase se usa **solo como Postgres administrado**: nada de Auth, ni de la API 
 | `DB_PORT` | vos | `5432` |
 | `DB_NAME` | vos | `postgres` |
 | `SUPABASE_PROJECT_REF` | vos | ref del proyecto: arma los usuarios `<rol>.<ref>`. Vacía si te conectás sin pooler |
+| `SUPABASE_URL` | vos | URL HTTPS del mismo proyecto Supabase |
+| `SUPABASE_SECRET_KEY` | vos | clave `sb_secret_...`, solo para el backend; no se usa para PostgreSQL |
+| `SUPABASE_STORAGE_BUCKET` | vos | `sdpi-files`, bucket privado creado en Supabase Storage |
 | `DATABASE_URL` | el setup | rol `sdgpd_app`, schema `sdgpd`. La usa el backend |
 | `DATABASE_URL_TEST` | el setup | rol `sdgpd_app_test`, schema `sdgpd_test`. La usan los tests |
 | `DATABASE_URL_MIGRATOR` | el setup | rol `sdgpd_migrator`. La usan las migraciones |
@@ -38,6 +46,31 @@ Supabase se usa **solo como Postgres administrado**: nada de Auth, ni de la API 
 | `SEED_EMPRESA_ID`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` y sus `_B_` | `db:seed-dev` (BE-1a) | ids de las dos empresas del seed y credenciales de sus admins. Solo para desarrollo, contra `sdgpd` |
 
 Las URLs **no llevan parámetros de SSL**: el backend las rechaza, porque el SSL lo fija la aplicación, siempre verificado.
+
+En Cloudflare, configura `SUPABASE_SECRET_KEY` como secreto del Worker; `SUPABASE_URL` y `SUPABASE_STORAGE_BUCKET` son configuración no secreta. El backend local lee los mismos valores desde `BackEnd/.env`.
+
+Para correr `db:setup` desde PowerShell, pedí la contraseña de PostgreSQL de forma oculta y limitá su disponibilidad a ese comando:
+
+```powershell
+$secure = Read-Host 'Contraseña PostgreSQL de Supabase' -AsSecureString
+$pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+try {
+  $env:SUPABASE_DB_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+  npm run db:setup -w @sdgpd/backend
+}
+finally {
+  Remove-Item Env:SUPABASE_DB_PASSWORD -ErrorAction SilentlyContinue
+  [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+}
+```
+
+`db:setup` guarda en `BackEnd/.env` solo las URLs de los roles restringidos y las claves propias de SDPI; la contraseña administrativa no queda guardada ahí. **No reemplaces el `.env` existente** por la plantilla: completá únicamente los campos que falten. La plantilla es [`BackEnd/.env.example`](../.env.example).
+
+## 5. Edge Function de contraseñas para Workers
+
+El Worker API no puede usar el módulo Argon2 nativo de Node. En producción, llama a `supabase/functions/password-hasher`, que valida una firma HMAC y calcula Argon2id; la función no consulta PostgreSQL ni recibe credenciales de la base.
+
+Para desplegarla, primero confirmar el proyecto Supabase de destino y autenticar la CLI con una cuenta que tenga permisos sobre ese proyecto. Configurar `PASSWORD_HASHER_HMAC_KEY` como secreto de la función en ese proyecto y desplegar únicamente `password-hasher` desde la carpeta que contiene `supabase/config.toml`. Configurar el mismo valor como secreto de Cloudflare `PASSWORD_HASHER_HMAC_KEY`, y `SDPI_PASSWORD_HASHER_URL` con la URL de esa función. No guardar la clave en archivos versionados ni enviarla por chat. Esta operación no aplica migraciones ni modifica datos.
 
 ## 3. Cómo correr el setup
 

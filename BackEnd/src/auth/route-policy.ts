@@ -26,7 +26,15 @@ export const Public = () => SetMetadata(ROUTE_POLICY_METADATA, { kind: 'public' 
 export const SessionOnly = () => SetMetadata(ROUTE_POLICY_METADATA, { kind: 'session' } satisfies RoutePolicy)
 
 /** Las únicas rutas públicas (`MÉTODO /path`, con el prefijo global /api, BE-1b). */
-export const PUBLIC_ROUTES: readonly string[] = ['GET /api/health', 'POST /api/auth/login', 'POST /api/auth/refresh', 'POST /api/auth/logout']
+export const PUBLIC_ROUTES: readonly string[] = [
+  'GET /api/health',
+  'POST /api/auth/login',
+  'POST /api/auth/refresh',
+  'POST /api/auth/logout',
+  // Contenido de archivos: la autoridad es la URL firmada con vencimiento (BE-7, ADR-BE-011 §Storage).
+  'PUT /api/files/:id/content',
+  'GET /api/files/:id/content',
+]
 
 /**
  * Las únicas rutas con sesión y sin permiso de módulo: la sesión misma y las sucursales, que todo

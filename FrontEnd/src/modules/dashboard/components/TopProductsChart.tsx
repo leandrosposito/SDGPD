@@ -22,7 +22,7 @@ interface TopProductsChartProps {
   isLoading: boolean
 }
 
-const CHART_COLORS = ['#8B5CF6', '#7C3AED', '#A78BFA', '#C4B5FD', '#6D28D9']
+const CHART_COLORS = ['#EAB308', '#F97316', '#EF4444', '#FB923C', '#FACC15']
 
 function formatUnits(value: number): string {
   return `${value.toLocaleString('es-AR')} u`
@@ -81,11 +81,11 @@ export const TopProductsChart: FC<TopProductsChartProps> = ({ products, isLoadin
                 layout="vertical"
                 margin={{ top: 0, right: 16, left: 0, bottom: 0 }}
               >
-                <CartesianGrid stroke="#2E2850" strokeDasharray="3 3" horizontal={false} />
+                <CartesianGrid stroke="#26262E" strokeDasharray="3 3" horizontal={false} />
                 <XAxis
                   type="number"
                   tickFormatter={v => `${v / 1000}K`}
-                  tick={{ fill: '#6B5F8A', fontSize: 11 }}
+                  tick={{ fill: '#787887', fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
                 />

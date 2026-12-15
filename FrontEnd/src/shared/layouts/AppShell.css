@@ -13,6 +13,17 @@
   overflow: hidden;
 }
 
+.app-shell__demo-banner {
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  background: #fef3c7;
+  color: #78350f;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .app-shell__content {
   flex: 1;
   overflow-y: auto;

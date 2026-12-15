@@ -1,3 +1,4 @@
+import { isHttpService } from '@/shared/api/httpClient'
 import { useState, type FC } from 'react'
 import { SidePanel } from '@/shared/components/ui/SidePanel'
 import { Table } from '@/shared/components/ui/Table'
@@ -157,7 +158,8 @@ export const OrderDetailPanel: FC<OrderDetailPanelProps> = ({
 
   if (!order) return null
 
-  const advanceLabel = ADVANCE_LABEL[order.status]
+  // BE-5: con 'orders' por http el estado legado lo derivan las entregas (BE-6): no hay accion manual.
+  const advanceLabel = isHttpService('orders') ? undefined : ADVANCE_LABEL[order.status]
   // Fix del hallazgo ALTO de Fase 3 (Tanda 9): cancelar tambien se
   // bloquea si el pedido tiene una entrega en CREADO/EN_TRANSITO.
   // Tanda 12: la restriccion de estado (delivered/invoiced/cancelled,
@@ -295,8 +297,19 @@ export const OrderDetailPanel: FC<OrderDetailPanelProps> = ({
               {
                 header: 'Pendiente',
                 align: 'center',
-                accessor: item => derivePendingQuantity(item),
+                accessor: item => item.pendingToDeliver ?? derivePendingQuantity(item),
               },
+              // Con 'orders' por http el servidor distingue lo pendiente de despachar (todavia sin
+              // entrega) de lo pendiente de entregar (incluye lo que ya viaja).
+              ...(order.items.some(item => item.pendingToDispatch !== undefined)
+                ? [
+                    {
+                      header: 'Por despachar',
+                      align: 'center' as const,
+                      accessor: (item: Order['items'][number]) => item.pendingToDispatch ?? 0,
+                    },
+                  ]
+                : []),
               {
                 header: 'Precio Unit.',
                 align: 'right',

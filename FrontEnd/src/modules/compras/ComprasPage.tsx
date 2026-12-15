@@ -270,7 +270,13 @@ export const ComprasPage: FC = () => {
       // a un query param: el stock pudo cambiar entre que se listo el
       // bajo stock en Inventario y el click en "Generar OC".
       const stock = branchIdParam
-        ? await getStockForBranch(empresaId ?? '', product.id, branchIdParam)
+        ? await getStockForBranch(
+            empresaId ?? '',
+            product.id,
+            branchIdParam,
+            undefined,
+            product.sku
+          )
         : undefined
       const suggestedQuantity = stock ? Math.max(stock.minStock - stock.stock, 0) : 0
       if (cancelled) return

@@ -26,7 +26,7 @@ export const LogisticsKPIs: FC<LogisticsKPIsProps> = ({ aggregates }) => {
         <div className="logistics-kpi-content">
           <span className="logistics-kpi-label">Entregas del Dia</span>
           <span className="logistics-kpi-value">
-            {deliveredOrders} / {totalOrders}
+            {aggregates ? `${deliveredOrders} / ${totalOrders}` : '—'}
           </span>
           <div className="logistics-kpi-progress-bg">
             <div
@@ -58,7 +58,7 @@ export const LogisticsKPIs: FC<LogisticsKPIsProps> = ({ aggregates }) => {
         <div className="logistics-kpi-content">
           <span className="logistics-kpi-label">Efectivo en la Calle</span>
           <span className="logistics-kpi-value text-accent">
-            {formatCurrency(pendingCollection)}
+            {aggregates ? formatCurrency(pendingCollection) : '—'}
           </span>
           <span className="logistics-kpi-subtext">Cobros pendientes en ruta</span>
         </div>

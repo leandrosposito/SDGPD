@@ -110,7 +110,9 @@ export const ReprogramarModal: FC<ReprogramarModalProps> = ({
           ? 'Esta entrega ya no admite reprogramarse.'
           : result.reason === 'motivo-invalido'
             ? 'Revisá el motivo cargado.'
-            : 'No se encontró la entrega.'
+            : result.reason === 'rejected'
+              ? 'El servidor rechazó la reprogramación.'
+              : 'No se encontró la entrega.'
       toast.error(message)
     } catch {
       toast.error('No se pudo reprogramar la entrega.')

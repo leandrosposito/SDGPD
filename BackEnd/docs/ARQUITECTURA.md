@@ -179,7 +179,7 @@ BackEnd/
 
 ## Base de datos
 
-**Un proyecto de Supabase, usado solo como Postgres** (17.11 al 2026-10-08), por el session pooler y con SSL verificado (ADR-BE-001, sub-decisión 3).
+**Un proyecto de Supabase como PostgreSQL administrado** (17.11 al 2026-10-08), por el session pooler y con SSL verificado (ADR-BE-001, sub-decisión 3). Para Workers existe además la Edge Function `password-hasher`, que calcula Argon2id con HMAC y no accede a la base; no se usan Supabase Auth, PostgREST ni Storage.
 
 | Rol | Qué puede | Schema por defecto (`search_path` del rol) |
 |---|---|---|

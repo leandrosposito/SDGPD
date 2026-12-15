@@ -1,23 +1,19 @@
 import type { ClientAccount } from '@/shared/types/client.types'
 import { CLIENTS_MOCK_DATA } from '@/data/mock/clients.data'
+import { readPersisted, writePersisted } from '@/shared/utils/localPersistence'
 
 // ============================================================
 // clients.store — Unica fuente de verdad de los clientes (mock).
-// Directorio, Cuentas Corrientes y Clientes Morosos leen el MISMO
-// arreglo: un cliente creado en el Directorio aparece en las otras dos
-// pestanas, y el cache de morosos se invalida por IGUALDAD DE
-// REFERENCIA contra listClients() (cada alta/edicion crea un arreglo
-// nuevo). Por eso el arreglo vive aca, en un solo lugar, y nunca se
-// exporta: se lee con listClients() y se modifica con addClient/
-// replaceClient.
+// Persiste en localStorage para que los clientes cargados en el
+// Dia 1 se conserven entre recargas del navegador.
 // ============================================================
 
-// Espacio de DOMINIO, no DTO — a diferencia de suppliers/orders/cash.
-// getClientAccountsPage/getOverdueClientsPage leen esta misma
-// variable directo (sin conversión); la traducción a/desde DTO ocurre
-// solo en el borde de getClientsPage/createClient/updateClient (ver
-// más abajo), no en el storage.
-let clientsStore: ClientAccount[] = structuredClone(CLIENTS_MOCK_DATA)
+const STORAGE_KEY = 'clients'
+
+let clientsStore: ClientAccount[] = readPersisted<ClientAccount[]>(
+  STORAGE_KEY,
+  structuredClone(CLIENTS_MOCK_DATA)
+)
 
 export function listClients(): ClientAccount[] {
   return clientsStore
@@ -29,9 +25,11 @@ export function findClient(id: string): ClientAccount | undefined {
 
 export function addClient(client: ClientAccount): void {
   clientsStore = [...clientsStore, client]
+  writePersisted(STORAGE_KEY, clientsStore)
 }
 
 // Reemplaza el cliente con ese id por la version actualizada.
 export function replaceClient(id: string, updated: ClientAccount): void {
   clientsStore = clientsStore.map(c => (c.id === id ? updated : c))
+  writePersisted(STORAGE_KEY, clientsStore)
 }

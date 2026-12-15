@@ -29,6 +29,8 @@ export interface OrderProductItem {
   price: number
   discount: number
   subtotal: number
+  // Alicuota del producto en basis points (2100 = 21 %): la usa la vista previa del total.
+  taxRateBp: number
 }
 
 interface OrderProductsSectionProps {
@@ -73,7 +75,7 @@ export const OrderProductsSection: FC<OrderProductsSectionProps> = ({
         const price =
           applyPriceList(match.price.centavos, priceListPercentBp ?? PRICE_LIST_BASE_BP) / 100
         const stockRecord = activeBranchId
-          ? await getStockForBranch(empresaId ?? '', match.id, activeBranchId)
+          ? await getStockForBranch(empresaId ?? '', match.id, activeBranchId, undefined, match.sku)
           : undefined
         const stock = stockRecord?.stock ?? 0
 
@@ -97,6 +99,7 @@ export const OrderProductsSection: FC<OrderProductsSectionProps> = ({
               price: price,
               discount: 0,
               subtotal: price,
+              taxRateBp: match.taxRateBp,
             },
           ])
         }

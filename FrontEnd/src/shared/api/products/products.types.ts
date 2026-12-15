@@ -1,4 +1,5 @@
 import type { Branch } from '@/shared/types/session.types'
+import type { Money } from '@/shared/utils/money'
 
 export type StockedProductSortField = 'sku' | 'name' | 'stock' | 'minStock'
 
@@ -17,6 +18,9 @@ export interface StockAggregates {
   lowStock: number
   outOfStock: number
   totalValue: number
+  // Solo con 'stock' por http: el valor del inventario por moneda (el servidor no suma monedas
+  // distintas). `totalValue` queda en 0 en ese modo y la pantalla muestra esta lista.
+  valueByCurrency?: Money[]
 }
 
 // `search` agregado (hallazgo funcional post-Tanda 3e): esta tab no

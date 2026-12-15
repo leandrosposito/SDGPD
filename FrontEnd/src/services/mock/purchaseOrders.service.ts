@@ -18,7 +18,7 @@ import type {
 } from '@/shared/types/purchaseOrder.types'
 import { PURCHASE_ORDERS_MOCK_DATA } from '@/data/mock/purchaseOrders.data'
 import { httpClient } from '@/shared/api/httpClient'
-import { fetchProducts } from '@/shared/api/products/products.service'
+import { getProductStatusByIds } from '@/shared/api/products/products.service'
 import { isWithinDateRange } from '@/shared/utils/date'
 
 // Tanda 14 (hallazgo Tanda 12 a medias): "servidor a servidor" hacia
@@ -30,9 +30,9 @@ async function hasInactiveProduct(
   empresaId: string,
   productIds: readonly string[]
 ): Promise<boolean> {
-  const products = await fetchProducts(empresaId)
-  const inactiveIds = new Set(products.filter(p => p.status === 'inactive').map(p => p.id))
-  return productIds.some(id => inactiveIds.has(id))
+  // ADR-016: lookup acotado a los ids de la OC (sin catalogo entero ni httpClient anidado).
+  const statusById = await getProductStatusByIds(empresaId, productIds)
+  return productIds.some(id => statusById.get(id) === 'inactive')
 }
 
 // ============================================================

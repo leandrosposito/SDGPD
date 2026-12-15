@@ -17,7 +17,36 @@
   padding: var(--space-6);
   background: var(--color-bg-elevated);
   border: 0.0625rem solid var(--color-border);
+  border-top: 0.1875rem solid var(--color-accent);
   border-radius: var(--radius-lg);
+}
+
+.login-card__brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  background: #000000;
+  border-radius: var(--radius-md);
+  border: 0.0625rem solid transparent;
+  background-image:
+    linear-gradient(#000000, #000000),
+    var(--gradient-brand);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+
+.login-card__brand-title {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.12em;
+  color: #ffffff;
+}
+
+.login-card__brand-sub {
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.14em;
+  color: #e4e4e7;
 }
 
 .login-card__title {

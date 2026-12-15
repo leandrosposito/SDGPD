@@ -117,24 +117,24 @@ export const SalesChart: FC<SalesChartProps> = ({ data, isLoading }) => {
               <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="gradRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#7C3AED" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#7C3AED" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#F97316" stopOpacity={0.32} />
+                    <stop offset="95%" stopColor="#EF4444" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="gradOrders" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#A78BFA" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#A78BFA" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#EAB308" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#EAB308" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="#2E2850" strokeDasharray="3 3" vertical={false} />
+                <CartesianGrid stroke="#26262E" strokeDasharray="3 3" vertical={false} />
                 <XAxis
                   dataKey="month"
-                  tick={{ fill: '#6B5F8A', fontSize: 12 }}
+                  tick={{ fill: '#787887', fontSize: 12 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   tickFormatter={formatRevenue}
-                  tick={{ fill: '#6B5F8A', fontSize: 11 }}
+                  tick={{ fill: '#787887', fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
                   width={48}
@@ -142,32 +142,32 @@ export const SalesChart: FC<SalesChartProps> = ({ data, isLoading }) => {
                 <Tooltip content={<CustomTooltip />} />
                 <Legend
                   formatter={value => (
-                    <span style={{ color: '#9B8EC4', fontSize: '0.8rem' }}>{value}</span>
+                    <span style={{ color: '#B4B4C0', fontSize: '0.8rem' }}>{value}</span>
                   )}
                 />
                 <Area
                   type="monotone"
                   dataKey="revenue"
                   name="Ingresos"
-                  stroke="#8B5CF6"
+                  stroke="#F97316"
                   strokeWidth={2}
                   fill="url(#gradRevenue)"
                   dot={false}
-                  activeDot={{ r: 4, fill: '#8B5CF6', stroke: '#0C0A14', strokeWidth: 2 }}
+                  activeDot={{ r: 4, fill: '#F97316', stroke: '#000000', strokeWidth: 2 }}
                 />
               </AreaChart>
             ) : (
               <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke="#2E2850" strokeDasharray="3 3" vertical={false} />
+                <CartesianGrid stroke="#26262E" strokeDasharray="3 3" vertical={false} />
                 <XAxis
                   dataKey="month"
-                  tick={{ fill: '#6B5F8A', fontSize: 12 }}
+                  tick={{ fill: '#787887', fontSize: 12 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   tickFormatter={formatRevenue}
-                  tick={{ fill: '#6B5F8A', fontSize: 11 }}
+                  tick={{ fill: '#787887', fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
                   width={48}
@@ -175,20 +175,20 @@ export const SalesChart: FC<SalesChartProps> = ({ data, isLoading }) => {
                 <Tooltip content={<CustomTooltip />} />
                 <Legend
                   formatter={value => (
-                    <span style={{ color: '#9B8EC4', fontSize: '0.8rem' }}>{value}</span>
+                    <span style={{ color: '#B4B4C0', fontSize: '0.8rem' }}>{value}</span>
                   )}
                 />
                 <Bar
                   dataKey="revenue"
                   name="Ingresos"
-                  fill="#7C3AED"
+                  fill="#F97316"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={40}
                 />
                 <Bar
                   dataKey="orders"
                   name="Pedidos"
-                  fill="#A78BFA"
+                  fill="#EAB308"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={40}
                 />

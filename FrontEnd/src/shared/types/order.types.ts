@@ -62,6 +62,10 @@ export interface OrderItem {
   unitPrice: number
   subtotal: number
   cantidadEntregada: number
+  // Solo con 'orders' por http (BE-6): pendiente de despachar (pedida - entregada - en entregas
+  // abiertas) y pendiente de entregar (pedida - entregada; lo rechazado vuelve a quedar pendiente).
+  pendingToDispatch?: number
+  pendingToDeliver?: number
 }
 
 export interface Order {

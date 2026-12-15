@@ -41,3 +41,7 @@ export function listDeliveryNotes(): DeliveryNote[] {
 export function addDeliveryNote(note: DeliveryNote): void {
   deliveryNotesStore = [...deliveryNotesStore, note]
 }
+
+export function updateDeliveryNote(note: DeliveryNote): void {
+  deliveryNotesStore = deliveryNotesStore.map(n => (n.id === note.id ? note : n))
+}
