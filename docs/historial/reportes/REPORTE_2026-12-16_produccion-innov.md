@@ -26,6 +26,15 @@
 - No se desplegaron los Workers ni se creo el administrador inicial.
 - Falta validar Caja, compras y analitica contra el backend real: el entorno HTTP mixto mantiene algunas pantallas fuera de alcance o sobre mocks.
 
+## Despliegue completado
+
+- API desplegada: `https://innov-sdpi-api.innov-company10.workers.dev`
+- Frontend oficial desplegado: `https://innov-sdpi.innov-company10.workers.dev`
+- Health API: `{"status":"ok","database":"ok"}`
+- La sesión protegida respondió `401 unauthenticated`, como corresponde sin credenciales.
+- El frontend respondió HTML de producción con el título de SDPI.
+- Se corrigió la inicialización global del Worker: Nest se inicia de forma diferida dentro del handler.
+
 ## Riesgos
 
 - No publicar el frontend en modo produccion sin completar el bootstrap y probar autenticacion real.
