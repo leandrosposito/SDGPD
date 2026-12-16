@@ -11,7 +11,12 @@ export const apiWorker = defineWorker({
   placement: { region: 'aws:us-east-1' },
   triggers: [triggers.scheduled({ schedule: '*/15 * * * *' })],
   env: {
-    HYPERDRIVE: bindings.hyperdrive({ id: cliEnv.SDPI_HYPERDRIVE_ID ?? '758dd24307134446ae934d9741440682' }),
+    HYPERDRIVE: bindings.hyperdrive({
+      id: cliEnv.SDPI_HYPERDRIVE_ID ?? '758dd24307134446ae934d9741440682',
+      dev: {
+        connectionString: cliEnv.DATABASE_URL ?? 'postgres://127.0.0.1:5432/postgres',
+      },
+    }),
     SUPABASE_URL: bindings.text(cliEnv.SDPI_SUPABASE_URL ?? 'https://ajtapxorklvuizxmokcz.supabase.co'),
     SUPABASE_SECRET_KEY: bindings.secret(),
     SUPABASE_STORAGE_BUCKET: bindings.text(cliEnv.SDPI_SUPABASE_STORAGE_BUCKET ?? 'sdpi-files'),
