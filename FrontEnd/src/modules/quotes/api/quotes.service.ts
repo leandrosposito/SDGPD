@@ -96,7 +96,6 @@ export async function getQuotesPage(
     service: 'innov',
     path: '/innov/quotes',
     params: {
-      empresaId: query.filters.empresaId,
       search: query.filters.search,
       status: query.filters.status,
       page: query.page,
@@ -129,7 +128,6 @@ export async function exportQuotes(filters: QuotesQueryFilters): Promise<ExportR
     method: 'GET',
     path: '/quotes/export',
     params: {
-      empresaId: filters.empresaId,
       search: filters.search,
       status: filters.status,
     },
@@ -149,12 +147,12 @@ function nextQuoteNumber(): string {
   return `${prefix}-${String(count).padStart(3, '0')}`
 }
 
-export async function createQuote(empresaId: string, input: QuoteFormInput): Promise<Quote> {
+export async function createQuote(_empresaId: string, input: QuoteFormInput): Promise<Quote> {
   return httpClient.request<Quote>({
     method: 'POST',
     service: 'innov',
     path: '/innov/quotes',
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       if (!input.clientName.trim()) {
         throw new ApiError(400, 'CLIENT_ERROR', 'El cliente es obligatorio en el presupuesto.')
@@ -211,7 +209,7 @@ export async function createQuote(empresaId: string, input: QuoteFormInput): Pro
 }
 
 export async function updateQuote(
-  empresaId: string,
+  _empresaId: string,
   quoteId: string,
   input: QuoteFormInput,
   versionNote = 'Actualización de presupuesto'
@@ -220,7 +218,7 @@ export async function updateQuote(
     method: 'PUT',
     service: 'innov',
     path: `/innov/quotes/${quoteId}`,
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       const existing = findQuote(quoteId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Presupuesto no encontrado.')
@@ -268,16 +266,16 @@ export async function updateQuote(
 }
 
 export async function updateQuoteStatus(
-  empresaId: string,
+  _empresaId: string,
   quoteId: string,
   status: QuoteStatus,
   approvedBy?: string
-): Promise<Quote> {
-  return httpClient.request<Quote>({
+): Promise<{ id: string; status: QuoteStatus }> {
+  return httpClient.request<{ id: string; status: QuoteStatus }>({
     method: 'PATCH',
     service: 'innov',
     path: `/innov/quotes/${quoteId}/status`,
-    body: { empresaId, status, approvedBy },
+    body: { status, approvedBy },
     mock: () => {
       const existing = findQuote(quoteId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Presupuesto no encontrado.')
@@ -291,7 +289,7 @@ export async function updateQuoteStatus(
         updatedAt: now,
       }
       replaceQuote(quoteId, updated)
-      return structuredClone(updated)
+      return { id: updated.id, status: updated.status }
     },
   })
 }
@@ -331,23 +329,34 @@ export async function duplicateQuote(empresaId: string, quoteId: string): Promis
 export async function convertQuoteToContractAndProject(
   empresaId: string,
   quoteId: string
-): Promise<{ quote: Quote; contractId: string; projectId: string }> {
-  const existing = findQuote(quoteId)
-  if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Presupuesto no encontrado.')
-  if (existing.convertedContractId && existing.convertedProjectId) {
-    throw new ApiError(
-      409,
-      'CLIENT_ERROR',
-      'Este presupuesto ya fue convertido a contrato y proyecto (sin duplicados).'
-    )
-  }
+): Promise<{ contractId: string; projectId: string }> {
+  const idempotencyKey = crypto.randomUUID()
+  return httpClient.request<{ contractId: string; projectId: string }>({
+    method: 'POST',
+    service: 'innov',
+    path: `/innov/quotes/${quoteId}/convert`,
+    idempotencyKey,
+    mock: async () => {
+      const existing = findQuote(quoteId)
+      if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Presupuesto no encontrado.')
+      if (existing.convertedContractId || existing.convertedProjectId) {
+        throw new ApiError(
+          409,
+          'CLIENT_ERROR',
+          'Este presupuesto ya fue convertido a contrato y proyecto (sin duplicados).'
+        )
+      }
+      if (existing.status !== 'approved') {
+        throw new ApiError(
+          409,
+          'CLIENT_ERROR',
+          'Solo se pueden convertir presupuestos aprobados.'
+        )
+      }
 
-  const today = new Date().toISOString().slice(0, 10)
-  const scopeSummary = existing.items.map(i => `• ${i.name} (${i.quantity} ${i.unit})`).join('\n')
-
-  const project = existing.convertedProjectId
-    ? { id: existing.convertedProjectId, code: '', name: existing.description || existing.quoteNumber }
-    : await createProject(empresaId, {
+      const today = new Date().toISOString().slice(0, 10)
+      const scopeSummary = existing.items.map(i => `• ${i.name} (${i.quantity} ${i.unit})`).join('\n')
+      const project = await createProject(empresaId, {
         name: existing.description || `Proyecto ${existing.quoteNumber}`,
         clientId: existing.clientId,
         clientName: existing.clientName,
@@ -365,10 +374,7 @@ export async function convertQuoteToContractAndProject(
         targetDate: existing.validUntil || '',
         progress: 0,
       })
-
-  const contract = existing.convertedContractId
-    ? { id: existing.convertedContractId }
-    : await createContract(empresaId, {
+      const contract = await createContract(empresaId, {
         title: `Contrato ${existing.quoteNumber} — ${existing.description || existing.clientName}`,
         clientId: existing.clientId,
         clientName: existing.clientName,
@@ -388,19 +394,13 @@ export async function convertQuoteToContractAndProject(
         commercialConditions: existing.paymentTerms,
       })
 
-  const now = new Date().toISOString()
-  const updated: Quote = {
-    ...existing,
-    status: 'approved',
-    approvedAt: existing.approvedAt ?? now,
-    convertedContractId: contract.id,
-    convertedProjectId: project.id,
-    updatedAt: now,
-  }
-  replaceQuote(quoteId, updated)
-  return {
-    quote: structuredClone(updated),
-    contractId: contract.id,
-    projectId: project.id,
-  }
+      replaceQuote(quoteId, {
+        ...existing,
+        convertedContractId: contract.id,
+        convertedProjectId: project.id,
+        updatedAt: new Date().toISOString(),
+      })
+      return { contractId: contract.id, projectId: project.id }
+    },
+  })
 }

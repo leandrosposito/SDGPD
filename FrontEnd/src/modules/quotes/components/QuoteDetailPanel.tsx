@@ -112,7 +112,12 @@ export const QuoteDetailPanel: FC<QuoteDetailPanelProps> = ({
           <button
             type="button"
             className="client-modal-btn client-modal-btn--primary"
-            disabled={alreadyConverted}
+            disabled={alreadyConverted || quote.status !== 'approved'}
+            title={
+              quote.status !== 'approved' && !alreadyConverted
+                ? 'Aprobá el presupuesto antes de convertirlo.'
+                : undefined
+            }
             onClick={() => onConvert(quote)}
           >
             <ArrowRightCircle size={15} aria-hidden="true" />

@@ -26,13 +26,12 @@ const auditLogDTOStore: AuditLogItemDTO[] = SETTINGS_MOCK_AUDIT.map(auditLogItem
 // comportamiento que el `.map()` directo de AuditLogWidget.tsx antes
 // de esta tanda.
 export async function getRecentAuditLog(
-  empresaId: string,
+  _empresaId: string,
   signal?: AbortSignal
 ): Promise<AuditLogItem[]> {
   const dtos = await httpClient.request<AuditLogItemDTO[]>({
     method: 'GET',
     path: '/settings/audit-log',
-    params: { empresaId },
     signal,
     mock: () => auditLogDTOStore,
   })

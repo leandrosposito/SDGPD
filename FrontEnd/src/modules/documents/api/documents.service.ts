@@ -31,7 +31,6 @@ export async function getDocumentsPage(
     service: 'innov',
     path: '/innov/documents',
     params: {
-      empresaId: query.filters.empresaId,
       search: query.filters.search,
       category: query.filters.category,
       page: query.page,
@@ -65,7 +64,7 @@ export async function getDocumentsPage(
 }
 
 export async function createDocument(
-  empresaId: string,
+  _empresaId: string,
   input: DocumentFormInput,
   actorName = 'INNOV'
 ): Promise<DocumentRecord> {
@@ -73,7 +72,7 @@ export async function createDocument(
     method: 'POST',
     service: 'innov',
     path: '/innov/documents',
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       if (!input.title.trim()) {
         throw new ApiError(400, 'CLIENT_ERROR', 'El título del documento es obligatorio.')
@@ -123,7 +122,7 @@ export async function createDocument(
 }
 
 export async function addDocumentVersion(
-  empresaId: string,
+  _empresaId: string,
   docId: string,
   input: Pick<DocumentFormInput, 'fileName' | 'mimeType' | 'sizeBytes' | 'dataUrl' | 'externalUrl' | 'note'>,
   actorName = 'INNOV'
@@ -131,7 +130,7 @@ export async function addDocumentVersion(
   return httpClient.request<DocumentRecord>({
     method: 'POST',
     path: `/documents/${docId}/versions`,
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       const existing = findDocument(docId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Documento no encontrado.')
@@ -169,12 +168,11 @@ export async function addDocumentVersion(
   })
 }
 
-export async function deleteDocument(empresaId: string, docId: string): Promise<void> {
+export async function deleteDocument(_empresaId: string, docId: string): Promise<void> {
   return httpClient.request<void>({
     method: 'DELETE',
     service: 'innov',
     path: `/innov/documents/${docId}`,
-    params: { empresaId },
     mock: () => {
       removeDocument(docId)
     },

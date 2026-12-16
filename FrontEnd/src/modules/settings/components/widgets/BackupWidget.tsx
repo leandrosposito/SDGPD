@@ -1,7 +1,6 @@
 import { useRef, useState, type ChangeEvent, type FC } from 'react'
 import { Database, Download, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { useSessionStore } from '@/shared/state/useSessionStore'
 import { replaceAllClientCrmProfiles } from '@/modules/clients/api/clientCrm.store'
 import { replaceAllOpportunities } from '@/modules/opportunities/api/opportunities.store'
 import { replaceAllQuotes } from '@/modules/quotes/api/quotes.store'
@@ -60,7 +59,6 @@ const BACKUP_HISTORY_KEY = 'backup_history'
 
 export const BackupWidget: FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const empresaId = useSessionStore(s => s.session?.company.id) ?? ''
   const [history, setHistory] = useState<BackupLogEntry[]>(() =>
     readPersisted<BackupLogEntry[]>(BACKUP_HISTORY_KEY, [])
   )
@@ -160,7 +158,7 @@ export const BackupWidget: FC = () => {
       // Resguardo preventivo obligatorio antes de migrar a PostgreSQL
       const preventive = buildFullLocalBackupPayload()
       downloadBackupObject(preventive)
-      const result = await executeControlledBackendMigration(empresaId)
+      const result = await executeControlledBackendMigration()
       appendLog('migrate', `Migrado a PostgreSQL (${Object.keys(result.inserted).length} tablas)`)
       toast.success('Datos migrados a PostgreSQL conservando respaldos locales.')
     } catch (err) {

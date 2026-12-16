@@ -25,6 +25,7 @@ import { LoadingState } from '@/shared/components/ui/LoadingState'
 import { FetchingOverlay } from '@/shared/components/ui/FetchingOverlay'
 import { ClientActionBar } from './components/ClientActionBar'
 import { ClientFilters } from './components/ClientFilters'
+import { ClientPortfolioView } from './components/ClientPortfolioView'
 import { ClientDirectoryTable } from './components/ClientDirectoryTable'
 import { ClientAccountsTable } from './components/ClientAccountsTable'
 import { ClientOverdueTable } from './components/ClientOverdueTable'
@@ -47,7 +48,7 @@ import './ClientsPage.css'
 // Morosos no los soportan en su contrato paginado.
 // ============================================================
 
-type ActiveTab = 'directory' | 'accounts' | 'overdue'
+type ActiveTab = 'portfolio' | 'directory' | 'accounts' | 'overdue'
 
 // M6: debounce generico (useDebouncedValue) para no disparar un fetch
 // por tecla contra un dataset de decenas de miles de cuentas. Vive en
@@ -56,7 +57,7 @@ type ActiveTab = 'directory' | 'accounts' | 'overdue'
 // no uno por tab.
 const SEARCH_DEBOUNCE_MS = 300
 
-const TAB_VALUES: readonly ActiveTab[] = ['directory', 'accounts', 'overdue']
+const TAB_VALUES: readonly ActiveTab[] = ['portfolio', 'directory', 'accounts', 'overdue']
 
 function isActiveTab(value: string | undefined): value is ActiveTab {
   return TAB_VALUES.includes(value as ActiveTab)
@@ -96,11 +97,18 @@ export const ClientsPage: FC = () => {
     filterKeys: ['q', 'zone', 'seller', 'status', 'tab'],
   })
 
-  const activeTab: ActiveTab = isActiveTab(urlState.filters.tab)
-    ? urlState.filters.tab
-    : 'directory'
+  const defaultTab: ActiveTab = ENABLED_MODULES.orders ? 'directory' : 'portfolio'
+  const requestedTab = urlState.filters.tab
+  const isAvailableTab =
+    requestedTab === 'directory' ||
+    (ENABLED_MODULES.orders
+      ? requestedTab === 'accounts' || requestedTab === 'overdue'
+      : requestedTab === 'portfolio')
+  const activeTab: ActiveTab = isActiveTab(requestedTab) && isAvailableTab
+    ? requestedTab
+    : defaultTab
   const setActiveTab = (tab: ActiveTab) =>
-    urlState.setFilter('tab', tab === 'directory' ? undefined : tab)
+    urlState.setFilter('tab', tab === defaultTab ? undefined : tab)
 
   const [searchQuery, setSearchQuery] = useState(urlState.filters.q ?? '')
   const debouncedSearchQuery = useDebouncedValue(searchQuery, SEARCH_DEBOUNCE_MS)
@@ -263,9 +271,29 @@ export const ClientsPage: FC = () => {
           </button>
         </div>
       )}
+      {!ENABLED_MODULES.orders && (
+        <div className="client-tabs client-tabs--demo" aria-label="Vista de clientes">
+          <button
+            type="button"
+            className={`client-tab ${activeTab === 'portfolio' ? 'active' : ''}`}
+            aria-pressed={activeTab === 'portfolio'}
+            onClick={() => setActiveTab('portfolio')}
+          >
+            Cartera comercial
+          </button>
+          <button
+            type="button"
+            className={`client-tab ${activeTab === 'directory' ? 'active' : ''}`}
+            aria-pressed={activeTab === 'directory'}
+            onClick={() => setActiveTab('directory')}
+          >
+            Directorio
+          </button>
+        </div>
+      )}
 
       <div className="clients-page__content mt-4">
-        {(activeTab === 'directory' || !ENABLED_MODULES.orders) &&
+        {(activeTab === 'directory' || activeTab === 'portfolio') &&
           (!empresaId || isLoading ? (
             <LoadingState message="Cargando directorio de clientes..." />
           ) : error ? (
@@ -276,17 +304,27 @@ export const ClientsPage: FC = () => {
               fallbackMessage="Intenta de nuevo o volve al inicio."
             >
               <FetchingOverlay isFetching={isFetching}>
-                <ClientDirectoryTable
-                  clients={clients}
-                  onViewClient={client => {
-                    setSelectedClient(client)
-                    setIsDetailOpen(true)
-                  }}
-                  onEditClient={client => {
-                    setEditingClient(client)
-                    setIsCreateModalOpen(true)
-                  }}
-                />
+                {activeTab === 'portfolio' && !ENABLED_MODULES.orders ? (
+                  <ClientPortfolioView
+                    clients={clients}
+                    onViewClient={client => {
+                      setSelectedClient(client)
+                      setIsDetailOpen(true)
+                    }}
+                  />
+                ) : (
+                  <ClientDirectoryTable
+                    clients={clients}
+                    onViewClient={client => {
+                      setSelectedClient(client)
+                      setIsDetailOpen(true)
+                    }}
+                    onEditClient={client => {
+                      setEditingClient(client)
+                      setIsCreateModalOpen(true)
+                    }}
+                  />
+                )}
               </FetchingOverlay>
               <Pagination
                 currentPage={page}

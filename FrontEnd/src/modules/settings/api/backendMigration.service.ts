@@ -118,9 +118,7 @@ export function inspectLocalDataForMigration(): LocalMigrationInspection {
  * esta habilitado. Conserva identificadores y relaciones, evita duplicados
  * en servidor via ON CONFLICT DO NOTHING y NUNCA borra los datos locales.
  */
-export async function executeControlledBackendMigration(
-  empresaId: string
-): Promise<LocalMigrationResult> {
+export async function executeControlledBackendMigration(): Promise<LocalMigrationResult> {
   const inspection = inspectLocalDataForMigration()
   const payload = buildFullLocalBackupPayload()
 
@@ -128,7 +126,7 @@ export async function executeControlledBackendMigration(
     method: 'POST',
     service: 'innov',
     path: '/innov/migrate-local',
-    body: { empresaId, backup: payload },
+    body: { backup: payload },
     mock: () => {
       throw new Error(
         `Backend HTTP no habilitado aún (VITE_API_MODE=mock). Descargá el backup JSON v3 con ${inspection.counts.clients} cliente(s), ${inspection.counts.quotes} presupuesto(s) y ${inspection.counts.cashTransactions} movimiento(s) para importarlo cuando actives VITE_API_MODE=http.`

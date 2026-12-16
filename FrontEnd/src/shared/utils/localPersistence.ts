@@ -7,6 +7,9 @@
 const STORAGE_PREFIX = 'innov_sdgpd_v1_'
 
 export function readPersisted<T>(key: string, fallback: T): T {
+  if (import.meta.env.MODE === 'demo') {
+    return fallback
+  }
   if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
     return fallback
   }
@@ -20,6 +23,9 @@ export function readPersisted<T>(key: string, fallback: T): T {
 }
 
 export function writePersisted<T>(key: string, value: T): void {
+  if (import.meta.env.MODE === 'demo') {
+    return
+  }
   if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
     return
   }

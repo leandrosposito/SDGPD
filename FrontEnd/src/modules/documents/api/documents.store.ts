@@ -1,9 +1,13 @@
 import type { DocumentRecord } from '@/shared/types/document.types'
 import { readPersisted, writePersisted } from '@/shared/utils/localPersistence'
+import { INNOV_DEMO_DOCUMENTS } from '@/data/mock/innovDemo.data'
 
 const STORAGE_KEY = 'documents'
 
-let documentsStore: DocumentRecord[] = readPersisted<DocumentRecord[]>(STORAGE_KEY, [])
+let documentsStore: DocumentRecord[] = readPersisted<DocumentRecord[]>(
+  STORAGE_KEY,
+  structuredClone(INNOV_DEMO_DOCUMENTS)
+)
 
 export function listDocuments(): DocumentRecord[] {
   return documentsStore

@@ -64,10 +64,13 @@ Requiere Node.js 24.
 
 ```bash
 npm ci                                  # una sola vez, en la raíz
-npm run dev -w distribuidoragestion     # frontend (Vite)
+npm run dev:real -w distribuidoragestion  # frontend real (proxy a Nest en :3000)
+npm run dev:demo -w distribuidoragestion  # demo aislada, solo datos mock
 npm run start -w @sdgpd/backend         # backend, rutas bajo /api
 npm test                                # tests de todos los workspaces
 ```
+
+El modo `dev:real` requiere `FrontEnd/.env.local` con `VITE_HTTP_SERVICES` configurado y el backend levantado. No guarda datos mock en el proyecto real. La demo corre separada en otro puerto y no llama al backend.
 
 Configurar la base de datos: [`BackEnd/docs/SETUP_SUPABASE.md`](BackEnd/docs/SETUP_SUPABASE.md).
 

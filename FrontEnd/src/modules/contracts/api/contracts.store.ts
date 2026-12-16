@@ -1,5 +1,6 @@
 import type { Contract } from '@/shared/types/contract.types'
 import { readPersisted, writePersisted } from '@/shared/utils/localPersistence'
+import { INNOV_DEMO_CONTRACTS } from '@/data/mock/innovDemo.data'
 
 // ============================================================
 // contracts.store — Fuente de verdad de contratos (Dia 1 INNOV).
@@ -8,7 +9,10 @@ import { readPersisted, writePersisted } from '@/shared/utils/localPersistence'
 
 const STORAGE_KEY = 'contracts'
 
-let contractsStore: Contract[] = readPersisted<Contract[]>(STORAGE_KEY, [])
+let contractsStore: Contract[] = readPersisted<Contract[]>(
+  STORAGE_KEY,
+  structuredClone(INNOV_DEMO_CONTRACTS)
+)
 
 export function listContracts(): Contract[] {
   return contractsStore

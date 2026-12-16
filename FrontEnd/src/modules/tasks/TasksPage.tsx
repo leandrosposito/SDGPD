@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useState, type FC, type ReactNode } from 'react'
-import { Calendar, CheckSquare, Columns3, List, Plus, Search, Sun } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Calendar,
+  CalendarDays,
+  CheckSquare,
+  Columns3,
+  List,
+  Plus,
+  Search,
+  Sun,
+  UserRound,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import type { TaskFormInput, TaskItem, TaskStatus } from '@/shared/types/task.types'
 import { usePagedQuery } from '@/shared/hooks/usePagedQuery'
@@ -185,6 +196,15 @@ export const TasksPage: FC = () => {
     return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b))
   }, [tasks])
 
+  function formatTaskDate(value: string) {
+    if (!value) return 'Sin vencimiento'
+    return new Date(`${value}T12:00:00`).toLocaleDateString('es-AR', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
+  }
+
   return (
     <div className="innov-module-page page-enter">
       <header className="page-header">
@@ -195,7 +215,7 @@ export const TasksPage: FC = () => {
           </p>
         </div>
         <div className="innov-module-actions">
-          <div style={{ display: 'flex', gap: 'var(--space-1)', flexWrap: 'wrap' }}>
+          <div className="tasks-view-switch" role="group" aria-label="Vistas de tareas">
             {(
               [
                 ['my_day', 'Mi Día', <Sun key="s" size={14} />],
@@ -210,6 +230,7 @@ export const TasksPage: FC = () => {
                 className={`client-modal-btn ${viewMode === mode ? 'client-modal-btn--primary' : 'client-modal-btn--outline'}`}
                 style={{ height: '2.2rem', padding: '0 0.75rem', fontSize: '0.75rem' }}
                 onClick={() => setViewMode(mode)}
+                aria-pressed={viewMode === mode}
               >
                 {icon}
                 {label}
@@ -237,25 +258,27 @@ export const TasksPage: FC = () => {
         </div>
       </header>
 
-      <div className="innov-kpi-strip" role="list" aria-label="Resumen de tareas">
-        <div className="innov-kpi-mini" role="listitem">
+      <div className="innov-kpi-strip tasks-kpi-strip" role="list" aria-label="Resumen de tareas">
+        <div className="innov-kpi-mini tasks-kpi" data-tone="primary" role="listitem">
           <span className="innov-kpi-mini__label">Mi Día</span>
           <span className="innov-kpi-mini__value">{aggregates?.myDayCount ?? 0}</span>
         </div>
-        <div className="innov-kpi-mini" role="listitem">
+        <div className="innov-kpi-mini tasks-kpi" data-tone="info" role="listitem">
           <span className="innov-kpi-mini__label">Pendientes</span>
           <span className="innov-kpi-mini__value">{aggregates?.pendingCount ?? 0}</span>
         </div>
-        <div className="innov-kpi-mini" role="listitem">
+        <div className="innov-kpi-mini tasks-kpi" data-tone="danger" role="listitem">
           <span className="innov-kpi-mini__label">Vencidas</span>
           <span
             className="innov-kpi-mini__value"
-            style={{ color: (aggregates?.overdueCount ?? 0) > 0 ? 'var(--color-danger)' : undefined }}
+            style={{
+              color: (aggregates?.overdueCount ?? 0) > 0 ? 'var(--color-danger)' : undefined,
+            }}
           >
             {aggregates?.overdueCount ?? 0}
           </span>
         </div>
-        <div className="innov-kpi-mini" role="listitem">
+        <div className="innov-kpi-mini tasks-kpi" data-tone="success" role="listitem">
           <span className="innov-kpi-mini__label">Completadas</span>
           <span className="innov-kpi-mini__value">{aggregates?.doneCount ?? 0}</span>
         </div>
@@ -306,10 +329,13 @@ export const TasksPage: FC = () => {
         <div className="innov-empty-card">
           <CheckSquare size={40} strokeWidth={1.5} color="var(--color-accent-light)" />
           <h3>
-            {viewMode === 'my_day' ? 'Sin tareas marcadas para Mi Día' : 'Todavía no tenés tareas cargadas'}
+            {viewMode === 'my_day'
+              ? 'Sin tareas marcadas para Mi Día'
+              : 'Todavía no tenés tareas cargadas'}
           </h3>
           <p>
-            Centralizá recordatorios de seguimiento comercial, entregables técnicos y compromisos internos.
+            Centralizá recordatorios de seguimiento comercial, entregables técnicos y compromisos
+            internos.
           </p>
           <button
             type="button"
@@ -322,6 +348,81 @@ export const TasksPage: FC = () => {
             <Plus size={16} /> Crear primera tarea
           </button>
         </div>
+      ) : viewMode === 'my_day' ? (
+        <ErrorBoundary fallbackTitle="Error al mostrar Mi Día" fallbackMessage="Intentá recargar.">
+          <FetchingOverlay isFetching={isFetching}>
+            <section className="tasks-my-day" aria-labelledby="tasks-my-day-title">
+              <header className="tasks-my-day__header">
+                <div>
+                  <h3 id="tasks-my-day-title">Tu agenda personal</h3>
+                  <p>Tareas seleccionadas para mantener el trabajo en movimiento</p>
+                </div>
+                <span className="tasks-my-day__count">
+                  {tasks.length} {tasks.length === 1 ? 'tarea' : 'tareas'}
+                </span>
+              </header>
+              <div className="tasks-my-day__grid">
+                {tasks.map(task => (
+                  <button
+                    key={task.id}
+                    type="button"
+                    className="task-focus-card"
+                    data-priority={task.priority}
+                    onClick={() => {
+                      setSelectedTask(task)
+                      setIsDetailOpen(true)
+                    }}
+                    aria-label={`Abrir tarea ${task.code}: ${task.title}`}
+                  >
+                    <span className="task-focus-card__header">
+                      <span className="task-focus-card__code">
+                        {task.code} · {TASK_CATEGORY_LABEL[task.category]}
+                      </span>
+                      <Badge
+                        label={TASK_PRIORITY_META[task.priority].label}
+                        variant={TASK_PRIORITY_META[task.priority].variant}
+                      />
+                    </span>
+                    <span className="task-focus-card__title">{task.title}</span>
+                    <span className="task-focus-card__description">
+                      {task.description || 'Sin descripción adicional.'}
+                    </span>
+                    <span className="task-focus-card__client">
+                      {task.clientName || task.assignee}
+                    </span>
+                    <span className="task-focus-card__status">
+                      <Badge
+                        label={TASK_STATUS_META[task.status].label}
+                        variant={TASK_STATUS_META[task.status].variant}
+                      />
+                    </span>
+                    <span className="task-focus-card__footer">
+                      <span>
+                        <CalendarDays size={14} aria-hidden="true" />
+                        {formatTaskDate(task.dueDate)}
+                      </span>
+                      <span>
+                        <UserRound size={14} aria-hidden="true" />
+                        {task.assignee}
+                      </span>
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          </FetchingOverlay>
+          {totalPages > 1 && (
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
+          )}
+        </ErrorBoundary>
       ) : viewMode === 'kanban' ? (
         <div className="tasks-kanban">
           {TASK_STATUS_ORDER.map(status => {

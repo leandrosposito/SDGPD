@@ -97,7 +97,6 @@ export async function getOpportunitiesPage(
     service: 'innov',
     path: '/innov/opportunities',
     params: {
-      empresaId: query.filters.empresaId,
       search: query.filters.search,
       stage: query.filters.stage,
       owner: query.filters.owner,
@@ -133,7 +132,6 @@ export async function exportOpportunities(
     method: 'GET',
     path: '/opportunities/export',
     params: {
-      empresaId: filters.empresaId,
       search: filters.search,
       stage: filters.stage,
       owner: filters.owner,
@@ -157,7 +155,7 @@ function nextOpportunityCode(): string {
 }
 
 export async function createOpportunity(
-  empresaId: string,
+  _empresaId: string,
   input: OpportunityFormInput,
   actorName = 'INNOV'
 ): Promise<Opportunity> {
@@ -165,7 +163,7 @@ export async function createOpportunity(
     method: 'POST',
     service: 'innov',
     path: '/innov/opportunities',
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       if (!input.title.trim()) {
         throw new ApiError(400, 'CLIENT_ERROR', 'El nombre de la oportunidad es obligatorio.')
@@ -208,7 +206,7 @@ export async function createOpportunity(
 }
 
 export async function updateOpportunity(
-  empresaId: string,
+  _empresaId: string,
   opportunityId: string,
   input: OpportunityFormInput,
   actorName = 'INNOV'
@@ -217,7 +215,7 @@ export async function updateOpportunity(
     method: 'PUT',
     service: 'innov',
     path: `/innov/opportunities/${opportunityId}`,
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       const existing = findOpportunity(opportunityId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Oportunidad no encontrada.')
@@ -263,7 +261,7 @@ export async function updateOpportunity(
 }
 
 export async function changeOpportunityStage(
-  empresaId: string,
+  _empresaId: string,
   opportunityId: string,
   nextStage: OpportunityStage,
   note = '',
@@ -273,7 +271,7 @@ export async function changeOpportunityStage(
     method: 'PATCH',
     service: 'innov',
     path: `/innov/opportunities/${opportunityId}/stage`,
-    body: { empresaId, stage: nextStage, note },
+    body: { stage: nextStage, note },
     mock: () => {
       const existing = findOpportunity(opportunityId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Oportunidad no encontrada.')

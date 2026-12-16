@@ -59,7 +59,6 @@ export async function getTasksPage(
     service: 'innov',
     path: '/innov/tasks',
     params: {
-      empresaId: query.filters.empresaId,
       search: query.filters.search,
       status: query.filters.status,
       category: query.filters.category,
@@ -91,7 +90,7 @@ export async function exportTasks(filters: TasksQueryFilters): Promise<ExportRes
   return httpClient.request<ExportResult<TaskItem>>({
     method: 'GET',
     path: '/tasks/export',
-    params: { empresaId: filters.empresaId },
+    params: {},
     mock: () => {
       const filtered = listTasks().filter(t => matchesFilters(t, filters))
       return {
@@ -106,12 +105,12 @@ function nextTaskCode(): string {
   return `TSK-${String(listTasks().length + 1).padStart(3, '0')}`
 }
 
-export async function createTask(empresaId: string, input: TaskFormInput): Promise<TaskItem> {
+export async function createTask(_empresaId: string, input: TaskFormInput): Promise<TaskItem> {
   return httpClient.request<TaskItem>({
     method: 'POST',
     service: 'innov',
     path: '/innov/tasks',
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       if (!input.title.trim()) {
         throw new ApiError(400, 'CLIENT_ERROR', 'El título de la tarea es obligatorio.')
@@ -145,7 +144,7 @@ export async function createTask(empresaId: string, input: TaskFormInput): Promi
 }
 
 export async function updateTask(
-  empresaId: string,
+  _empresaId: string,
   taskId: string,
   input: Partial<TaskFormInput>
 ): Promise<TaskItem> {
@@ -153,7 +152,7 @@ export async function updateTask(
     method: 'PUT',
     service: 'innov',
     path: `/innov/tasks/${taskId}`,
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       const existing = findTask(taskId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Tarea no encontrada.')
@@ -172,14 +171,14 @@ export async function updateTask(
 }
 
 export async function addTaskSubtask(
-  empresaId: string,
+  _empresaId: string,
   taskId: string,
   title: string
 ): Promise<TaskItem> {
   return httpClient.request<TaskItem>({
     method: 'POST',
     path: `/tasks/${taskId}/subtasks`,
-    body: { empresaId, title },
+    body: { title },
     mock: () => {
       const existing = findTask(taskId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Tarea no encontrada.')
@@ -195,14 +194,14 @@ export async function addTaskSubtask(
 }
 
 export async function toggleTaskSubtask(
-  empresaId: string,
+  _empresaId: string,
   taskId: string,
   subtaskId: string
 ): Promise<TaskItem> {
   return httpClient.request<TaskItem>({
     method: 'PATCH',
     path: `/tasks/${taskId}/subtasks/${subtaskId}`,
-    body: { empresaId },
+    body: {},
     mock: () => {
       const existing = findTask(taskId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Tarea no encontrada.')
@@ -218,7 +217,7 @@ export async function toggleTaskSubtask(
 }
 
 export async function addTaskComment(
-  empresaId: string,
+  _empresaId: string,
   taskId: string,
   text: string,
   author: string
@@ -226,7 +225,7 @@ export async function addTaskComment(
   return httpClient.request<TaskItem>({
     method: 'POST',
     path: `/tasks/${taskId}/comments`,
-    body: { empresaId, text, author },
+    body: { text, author },
     mock: () => {
       const existing = findTask(taskId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Tarea no encontrada.')
@@ -249,12 +248,11 @@ export async function addTaskComment(
   })
 }
 
-export async function deleteTask(empresaId: string, taskId: string): Promise<void> {
+export async function deleteTask(_empresaId: string, taskId: string): Promise<void> {
   return httpClient.request<void>({
     method: 'DELETE',
     service: 'innov',
     path: `/innov/tasks/${taskId}`,
-    params: { empresaId },
     mock: () => {
       removeTask(taskId)
     },

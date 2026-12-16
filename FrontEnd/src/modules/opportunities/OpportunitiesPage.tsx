@@ -276,40 +276,73 @@ export const OpportunitiesPage: FC = () => {
           </button>
         </div>
       ) : viewMode === 'kanban' ? (
-        <div className="opportunities-kanban">
-          {OPPORTUNITY_STAGE_ORDER.map(st => {
-            const colItems = opportunities.filter(o => o.stage === st)
-            return (
-              <section key={st} className="opportunities-col" aria-label={OPPORTUNITY_STAGE_META[st].label}>
-                <header className="opportunities-col__header">
-                  <span className="opportunities-col__title">
-                    {OPPORTUNITY_STAGE_META[st].label}
-                  </span>
-                  <span className="opportunities-col__count">{colItems.length}</span>
-                </header>
-                {colItems.map(item => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="opportunity-card"
-                    onClick={() => {
-                      setSelectedOpp(item)
-                      setIsDetailOpen(true)
-                    }}
-                  >
-                    <span className="opportunity-card__code">{item.code}</span>
-                    <span className="opportunity-card__title">{item.title}</span>
-                    <span className="opportunity-card__meta">{item.clientName}</span>
-                    <span className="opportunity-card__meta">
-                      {item.currency} {item.estimatedAmount.toLocaleString('es-AR')} ·{' '}
-                      {item.probability}%
-                    </span>
-                  </button>
-                ))}
-              </section>
-            )
-          })}
-        </div>
+        <>
+          <div className="opportunities-board-intro">
+            <span className="opportunities-board-intro__title">Embudo comercial</span>
+            <span className="opportunities-board-intro__hint">
+              Deslizá horizontalmente para recorrer todas las etapas
+            </span>
+          </div>
+          <div className="opportunities-kanban">
+            {OPPORTUNITY_STAGE_ORDER.map(st => {
+              const colItems = opportunities.filter(o => o.stage === st)
+              return (
+                <section
+                  key={st}
+                  className="opportunities-col"
+                  data-stage={st}
+                  aria-label={OPPORTUNITY_STAGE_META[st].label}
+                >
+                  <header className="opportunities-col__header">
+                    <div className="opportunities-col__heading">
+                      <span className="opportunities-col__title">
+                        {OPPORTUNITY_STAGE_META[st].label}
+                      </span>
+                      <span
+                        className="opportunities-col__count"
+                        aria-label={`${colItems.length} oportunidades`}
+                      >
+                        {String(colItems.length).padStart(2, '0')}
+                      </span>
+                    </div>
+                  </header>
+                  <div className="opportunities-col__cards">
+                    {colItems.length === 0 ? (
+                      <p className="opportunities-col__empty">Sin oportunidades en esta etapa</p>
+                    ) : (
+                      colItems.map(item => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="opportunity-card"
+                          onClick={() => {
+                            setSelectedOpp(item)
+                            setIsDetailOpen(true)
+                          }}
+                        >
+                          <span className="opportunity-card__topline">
+                            <span className="opportunity-card__code">{item.code}</span>
+                            <span className="opportunity-card__probability">
+                              {item.probability}%
+                            </span>
+                          </span>
+                          <span className="opportunity-card__title">{item.title}</span>
+                          <span className="opportunity-card__client">{item.clientName}</span>
+                          <span className="opportunity-card__footer">
+                            <span className="opportunity-card__amount">
+                              {item.currency} {item.estimatedAmount.toLocaleString('es-AR')}
+                            </span>
+                            <span className="opportunity-card__open">Ver detalle</span>
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+        </>
       ) : (
         <ErrorBoundary
           fallbackTitle="Error al mostrar oportunidades."
@@ -321,7 +354,10 @@ export const OpportunitiesPage: FC = () => {
               keyExtractor={o => o.id}
               emptyMessage="No hay oportunidades que coincidan con el filtro."
               columns={[
-                { header: 'Código', accessor: row => <span className="font-mono text-xs">{row.code}</span> },
+                {
+                  header: 'Código',
+                  accessor: row => <span className="font-mono text-xs">{row.code}</span>,
+                },
                 {
                   header: 'Oportunidad',
                   accessor: row => (

@@ -1,9 +1,13 @@
 import type { Quote } from '@/shared/types/quote.types'
 import { readPersisted, writePersisted } from '@/shared/utils/localPersistence'
+import { INNOV_DEMO_QUOTES } from '@/data/mock/innovDemo.data'
 
 const STORAGE_KEY = 'quotes'
 
-let quotesStore: Quote[] = readPersisted<Quote[]>(STORAGE_KEY, [])
+let quotesStore: Quote[] = readPersisted<Quote[]>(
+  STORAGE_KEY,
+  structuredClone(INNOV_DEMO_QUOTES)
+)
 
 export function listQuotes(): Quote[] {
   return quotesStore

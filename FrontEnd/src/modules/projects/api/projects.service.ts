@@ -92,7 +92,6 @@ export async function getProjectsPage(
     service: 'innov',
     path: '/innov/projects',
     params: {
-      empresaId: query.filters.empresaId,
       search: query.filters.search,
       status: query.filters.status,
       page: query.page,
@@ -127,7 +126,6 @@ export async function exportProjects(
     method: 'GET',
     path: '/projects/export',
     params: {
-      empresaId: filters.empresaId,
       search: filters.search,
       status: filters.status,
     },
@@ -147,12 +145,12 @@ function nextProjectCode(): string {
   return `${prefix}-${String(count).padStart(3, '0')}`
 }
 
-export async function createProject(empresaId: string, input: ProjectFormInput): Promise<Project> {
+export async function createProject(_empresaId: string, input: ProjectFormInput): Promise<Project> {
   return httpClient.request<Project>({
     method: 'POST',
     service: 'innov',
     path: '/innov/projects',
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       if (!input.name.trim()) {
         throw new ApiError(400, 'CLIENT_ERROR', 'El nombre del proyecto es obligatorio.')
@@ -204,7 +202,7 @@ export async function createProject(empresaId: string, input: ProjectFormInput):
 }
 
 export async function updateProject(
-  empresaId: string,
+  _empresaId: string,
   projectId: string,
   input: ProjectFormInput
 ): Promise<Project> {
@@ -212,7 +210,7 @@ export async function updateProject(
     method: 'PUT',
     service: 'innov',
     path: `/innov/projects/${projectId}`,
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       const existing = findProject(projectId)
       if (!existing) {
@@ -250,7 +248,7 @@ export async function updateProject(
 }
 
 export async function updateProjectStatus(
-  empresaId: string,
+  _empresaId: string,
   projectId: string,
   status: ProjectStatus
 ): Promise<Project> {
@@ -258,7 +256,7 @@ export async function updateProjectStatus(
     method: 'PATCH',
     service: 'innov',
     path: `/innov/projects/${projectId}/status`,
-    body: { empresaId, status },
+    body: { status },
     mock: () => {
       const existing = findProject(projectId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Proyecto no encontrado.')
@@ -283,7 +281,7 @@ export async function updateProjectStatus(
 }
 
 export async function addProjectMilestone(
-  empresaId: string,
+  _empresaId: string,
   projectId: string,
   title: string,
   dueDate?: string
@@ -291,7 +289,7 @@ export async function addProjectMilestone(
   return httpClient.request<Project>({
     method: 'POST',
     path: `/projects/${projectId}/milestones`,
-    body: { empresaId, title, dueDate },
+    body: { title, dueDate },
     mock: () => {
       const existing = findProject(projectId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Proyecto no encontrado.')
@@ -319,14 +317,13 @@ export async function addProjectMilestone(
 }
 
 export async function toggleProjectMilestone(
-  empresaId: string,
+  _empresaId: string,
   projectId: string,
   milestoneId: string
 ): Promise<Project> {
   return httpClient.request<Project>({
     method: 'PATCH',
     path: `/projects/${projectId}/milestones/${milestoneId}`,
-    body: { empresaId },
     mock: () => {
       const existing = findProject(projectId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Proyecto no encontrado.')
@@ -345,14 +342,13 @@ export async function toggleProjectMilestone(
 }
 
 export async function deleteProjectMilestone(
-  empresaId: string,
+  _empresaId: string,
   projectId: string,
   milestoneId: string
 ): Promise<Project> {
   return httpClient.request<Project>({
     method: 'DELETE',
     path: `/projects/${projectId}/milestones/${milestoneId}`,
-    body: { empresaId },
     mock: () => {
       const existing = findProject(projectId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Proyecto no encontrado.')
@@ -369,7 +365,7 @@ export async function deleteProjectMilestone(
 }
 
 export async function addProjectTimeEntry(
-  empresaId: string,
+  _empresaId: string,
   projectId: string,
   hours: number,
   person: string,
@@ -379,7 +375,7 @@ export async function addProjectTimeEntry(
   return httpClient.request<Project>({
     method: 'POST',
     path: `/projects/${projectId}/time-entries`,
-    body: { empresaId, hours, person, description, date },
+    body: { hours, person, description, date },
     mock: () => {
       const existing = findProject(projectId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Proyecto no encontrado.')
@@ -404,7 +400,7 @@ export async function addProjectTimeEntry(
 }
 
 export async function addProjectCostEntry(
-  empresaId: string,
+  _empresaId: string,
   projectId: string,
   concept: string,
   amount: number,
@@ -414,7 +410,7 @@ export async function addProjectCostEntry(
   return httpClient.request<Project>({
     method: 'POST',
     path: `/projects/${projectId}/costs`,
-    body: { empresaId, concept, amount, currency, date },
+    body: { concept, amount, currency, date },
     mock: () => {
       const existing = findProject(projectId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Proyecto no encontrado.')
@@ -439,7 +435,7 @@ export async function addProjectCostEntry(
 }
 
 export async function addProjectComment(
-  empresaId: string,
+  _empresaId: string,
   projectId: string,
   text: string,
   author: string
@@ -447,7 +443,7 @@ export async function addProjectComment(
   return httpClient.request<Project>({
     method: 'POST',
     path: `/projects/${projectId}/comments`,
-    body: { empresaId, text, author },
+    body: { text, author },
     mock: () => {
       const existing = findProject(projectId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Proyecto no encontrado.')

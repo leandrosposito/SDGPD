@@ -32,9 +32,103 @@
   min-height: 4.5rem;
 }
 
-.cash-kpi-card--highlight {
-  border-color: var(--color-accent-light);
-  box-shadow: var(--shadow-accent);
+.cash-kpi-card--balance {
+  --cash-account-accent: var(--color-info);
+  position: relative;
+  overflow: hidden;
+  padding: var(--space-3) var(--space-4);
+  border-color: color-mix(in srgb, var(--cash-account-accent) 28%, var(--color-border));
+  background:
+    radial-gradient(
+      ellipse at 100% 0%,
+      color-mix(in srgb, var(--cash-account-accent) 10%, transparent),
+      transparent 58%
+    ),
+    var(--color-bg-surface);
+}
+
+.cash-kpi-card--ars {
+  --cash-account-accent: var(--color-info);
+}
+
+.cash-kpi-card--balance::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 0.125rem;
+  background: var(--cash-account-accent);
+  content: '';
+}
+
+.cash-kpi-card--usd {
+  --cash-account-accent: var(--color-accent-light);
+}
+
+.cash-kpi-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.cash-kpi-card__icon {
+  display: inline-flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-muted);
+  color: var(--color-accent-light);
+}
+
+.cash-kpi-card--balance .cash-kpi-card__icon {
+  background: color-mix(in srgb, var(--cash-account-accent) 14%, transparent);
+  color: var(--cash-account-accent);
+}
+
+.cash-kpi-card__icon--income {
+  background: var(--color-success-muted);
+  color: var(--color-success);
+}
+
+.cash-kpi-card__icon--expense {
+  background: var(--color-danger-muted);
+  color: var(--color-danger);
+}
+
+.cash-kpi-card__flows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+}
+
+.cash-kpi-card__flow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-tertiary);
+  font-size: 0.6875rem;
+}
+
+.cash-kpi-card__flow--income svg {
+  color: var(--color-success);
+}
+
+.cash-kpi-card__flow--expense svg {
+  color: var(--color-danger);
+}
+
+.cash-kpi-card__flow > span {
+  flex: 1;
+}
+
+.cash-kpi-card__flow strong {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
 }
 
 .cash-kpi-card__label {
@@ -54,9 +148,14 @@
 
 /* Widget Analysis */
 .cash-expense-widget {
-  background: var(--color-bg-base);
+  background:
+    radial-gradient(
+      ellipse at 100% 0%,
+      color-mix(in srgb, var(--color-danger) 7%, transparent),
+      transparent 58%
+    ),
+    var(--color-bg-surface);
   border: 0.0625rem solid var(--color-border);
-  border-top: 0.25rem solid var(--color-danger);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   display: flex;
@@ -125,13 +224,18 @@
 .cash-expense-widget__bar-bg {
   width: 100%;
   height: 0.25rem;
+  overflow: hidden;
   background: var(--color-border);
   border-radius: var(--radius-full);
 }
 
 .cash-expense-widget__bar-fill {
   height: 100%;
-  background: var(--color-danger);
+  background: linear-gradient(
+    90deg,
+    var(--color-danger),
+    color-mix(in srgb, var(--color-danger) 65%, var(--color-accent))
+  );
   border-radius: var(--radius-full);
 }
 
@@ -249,10 +353,10 @@
 /* Responsive */
 @media (max-width: 80rem) {
   .cash-kpis {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .cash-expense-widget {
-    grid-column: span 3;
+    grid-column: span 4;
     flex-direction: row;
     align-items: center;
   }
@@ -263,5 +367,32 @@
   }
   .cash-expense-widget__item {
     min-width: 8rem;
+  }
+}
+
+@media (max-width: 48rem) {
+  .cash-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cash-expense-widget {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 36rem) {
+  .cash-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cash-expense-widget {
+    grid-column: span 1;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .cash-expense-widget__list {
+    flex-direction: column;
+    gap: var(--space-3);
   }
 }

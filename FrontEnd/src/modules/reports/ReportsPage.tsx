@@ -1,5 +1,17 @@
 import { useMemo, useState, type FC } from 'react'
-import { BarChart3, Filter } from 'lucide-react'
+import { BarChart3, Filter, RotateCcw } from 'lucide-react'
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import { ExportButton, type ExportColumn } from '@/shared/components/ui/ExportButton'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Table } from '@/shared/components/ui/Table'
@@ -13,8 +25,26 @@ import {
   listReceivablesSnapshot,
 } from '@/modules/cash/api/cash.service'
 import { formatCashAmount, resolveTxCurrency } from '@/modules/cash/api/cashCalculations'
+import { getCashCategoryDisplay } from '@/modules/cash/cashCategoryLabels'
 import { PROJECT_STATUS_META } from '@/modules/projects/projectStatusLabels'
+import type { ProjectStatus } from '@/shared/types/project.types'
 import '../projects/ProjectsPage.css'
+import './ReportsPage.css'
+
+interface CashFlowPoint {
+  date: string
+  income: number
+  expense: number
+}
+
+interface ExpenseCategoryPoint {
+  category: string
+  name: string
+  amount: number
+}
+
+type ReportPeriod = 'all' | '7d' | '30d' | 'month' | 'custom'
+type CashFlowView = 'area' | 'bar'
 
 interface ProjectReportRow {
   id: string
@@ -29,8 +59,362 @@ interface ProjectReportRow {
   margin: number
   estimatedHours: number
   loggedHours: number
+  progress: number
+  status: ProjectStatus
   statusLabel: string
 }
+
+const PROJECT_STATUS_COLORS: Record<ProjectStatus, string> = {
+  discovery: 'var(--color-info)',
+  planning: 'var(--color-brand-yellow)',
+  in_progress: 'var(--color-accent)',
+  qa_review: 'var(--color-warning)',
+  waiting_client: 'var(--color-brand-red)',
+  delivered: 'var(--color-success)',
+  paused: 'var(--color-text-tertiary)',
+  cancelled: 'var(--color-danger)',
+}
+
+const EXPENSE_CHART_COLORS = [
+  'var(--color-accent)',
+  'var(--color-brand-yellow)',
+  'var(--color-info)',
+  'var(--color-success)',
+  'var(--color-brand-red)',
+]
+
+function formatCompactCurrency(value: number, currency: 'ARS' | 'USD'): string {
+  const symbol = currency === 'ARS' ? '$' : 'US$'
+  if (value >= 1_000_000) {
+    return `${symbol}${(value / 1_000_000).toLocaleString('es-AR', { maximumFractionDigits: 1 })} M`
+  }
+  if (value >= 1_000) {
+    return `${symbol}${(value / 1_000).toLocaleString('es-AR', { maximumFractionDigits: 0 })} mil`
+  }
+  return `${symbol}${value.toLocaleString('es-AR')}`
+}
+
+function toLocalDateInputValue(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+function formatChartDate(value: string): string {
+  if (value === 'Sin fecha') return value
+  return new Date(`${value}T12:00:00`).toLocaleDateString('es-AR', {
+    day: '2-digit',
+    month: 'short',
+  })
+}
+
+const CashFlowChart: FC<{ currency: 'ARS' | 'USD'; data: CashFlowPoint[] }> = ({
+  currency,
+  data,
+}) => {
+  const [view, setView] = useState<CashFlowView>('area')
+
+  return (
+    <article className="reports-chart-card">
+      <header className="reports-chart-card__header">
+        <div>
+          <h3>Evolución de caja</h3>
+          <p>Ingresos y egresos registrados por día</p>
+        </div>
+        <div className="reports-chart-card__tools">
+          <div
+            className="reports-chart-card__view-toggle"
+            role="group"
+            aria-label={`Tipo de gráfico de caja en ${currency}`}
+          >
+            <button
+              type="button"
+              onClick={() => setView('area')}
+              aria-pressed={view === 'area'}
+              aria-label="Ver gráfico de área"
+            >
+              Área
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('bar')}
+              aria-pressed={view === 'bar'}
+              aria-label="Ver gráfico de barras"
+            >
+              Barras
+            </button>
+          </div>
+          <Badge label={currency} variant={currency === 'USD' ? 'accent' : 'info'} />
+        </div>
+      </header>
+      <div className="reports-chart-card__plot">
+        {data.length === 0 ? (
+          <p className="reports-chart-card__empty">Sin movimientos para el período seleccionado.</p>
+        ) : (
+          <ResponsiveContainer width="100%" height={280}>
+            {view === 'area' ? (
+              <AreaChart data={data} margin={{ top: 8, right: 12, left: 8, bottom: 0 }}>
+                <defs>
+                  <linearGradient id={`flow-income-${currency}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#10b981" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id={`flow-expense-${currency}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fb7185" stopOpacity={0.24} />
+                    <stop offset="95%" stopColor="#fb7185" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  stroke="var(--color-border)"
+                  strokeDasharray="3 5"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="date"
+                  tickFormatter={formatChartDate}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: 'var(--color-text-tertiary)', fontSize: 11 }}
+                  tickMargin={10}
+                />
+                <YAxis
+                  width={64}
+                  tickFormatter={value => formatCompactCurrency(Number(value), currency)}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: 'var(--color-text-tertiary)', fontSize: 10 }}
+                  tickMargin={5}
+                />
+                <Tooltip
+                  labelFormatter={value => formatChartDate(String(value))}
+                  formatter={(value, name) => [formatCashAmount(Number(value), currency), name]}
+                  contentStyle={{
+                    background: 'var(--color-bg-surface)',
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 'var(--radius-md)',
+                    color: 'var(--color-text-primary)',
+                  }}
+                  labelStyle={{ color: 'var(--color-text-secondary)' }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="income"
+                  name="Ingresos"
+                  stroke="#10b981"
+                  strokeWidth={2.5}
+                  fill={`url(#flow-income-${currency})`}
+                  activeDot={{ r: 4, strokeWidth: 0 }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="expense"
+                  name="Egresos"
+                  stroke="#fb7185"
+                  strokeWidth={2.5}
+                  fill={`url(#flow-expense-${currency})`}
+                  activeDot={{ r: 4, strokeWidth: 0 }}
+                />
+              </AreaChart>
+            ) : (
+              <BarChart data={data} margin={{ top: 8, right: 12, left: 8, bottom: 0 }}>
+                <CartesianGrid
+                  stroke="var(--color-border)"
+                  strokeDasharray="3 5"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="date"
+                  tickFormatter={formatChartDate}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: 'var(--color-text-tertiary)', fontSize: 11 }}
+                  tickMargin={10}
+                />
+                <YAxis
+                  width={64}
+                  tickFormatter={value => formatCompactCurrency(Number(value), currency)}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: 'var(--color-text-tertiary)', fontSize: 10 }}
+                  tickMargin={5}
+                />
+                <Tooltip
+                  labelFormatter={value => formatChartDate(String(value))}
+                  formatter={(value, name) => [formatCashAmount(Number(value), currency), name]}
+                  contentStyle={{
+                    background: 'var(--color-bg-surface)',
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 'var(--radius-md)',
+                    color: 'var(--color-text-primary)',
+                  }}
+                  labelStyle={{ color: 'var(--color-text-secondary)' }}
+                />
+                <Bar dataKey="income" name="Ingresos" fill="#10b981" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="expense" name="Egresos" fill="#fb7185" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            )}
+          </ResponsiveContainer>
+        )}
+      </div>
+      <div className="reports-chart-card__legend">
+        <span>
+          <i data-tone="income" />
+          Ingresos
+        </span>
+        <span>
+          <i data-tone="expense" />
+          Egresos
+        </span>
+        <span className="reports-chart-card__hint">Pasá sobre el gráfico para ver el detalle</span>
+      </div>
+    </article>
+  )
+}
+
+const ExpenseCategoryChart: FC<{
+  currency: 'ARS' | 'USD'
+  data: ExpenseCategoryPoint[]
+  selectedCategory: string
+  onSelectCategory: (category: string) => void
+}> = ({ currency, data, selectedCategory, onSelectCategory }) => (
+  <article className="reports-chart-card">
+    <header className="reports-chart-card__header">
+      <div>
+        <h3>Egresos por categoría</h3>
+        <p>
+          {selectedCategory
+            ? `Filtrado: ${getCashCategoryDisplay(selectedCategory).label}`
+            : 'Seleccioná una barra para filtrar el reporte'}
+        </p>
+      </div>
+      <Badge label={currency} variant={currency === 'USD' ? 'accent' : 'info'} />
+    </header>
+    <div className="reports-chart-card__plot">
+      {data.length === 0 ? (
+        <p className="reports-chart-card__empty">Sin egresos para el período seleccionado.</p>
+      ) : (
+        <ResponsiveContainer width="100%" height={280}>
+          <BarChart
+            data={data}
+            layout="vertical"
+            margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
+          >
+            <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 5" horizontal={false} />
+            <XAxis
+              type="number"
+              tickFormatter={value => formatCompactCurrency(Number(value), currency)}
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: 'var(--color-text-tertiary)', fontSize: 10 }}
+            />
+            <YAxis
+              type="category"
+              dataKey="name"
+              width={96}
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: 'var(--color-text-secondary)', fontSize: 11 }}
+            />
+            <Tooltip
+              cursor={false}
+              formatter={value => [formatCashAmount(Number(value), currency), 'Egresos']}
+              contentStyle={{
+                background: 'var(--color-bg-surface)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--color-text-primary)',
+                boxShadow: 'var(--shadow-lg)',
+              }}
+              labelStyle={{ color: 'var(--color-text-secondary)' }}
+              itemStyle={{ color: 'var(--color-text-primary)' }}
+            />
+            <Bar dataKey="amount" name="Egresos" radius={[0, 5, 5, 0]} maxBarSize={26}>
+              {data.map((entry, index) => (
+                <Cell
+                  key={entry.category}
+                  fill={
+                    selectedCategory && selectedCategory !== entry.category
+                      ? 'var(--color-border-strong)'
+                      : selectedCategory
+                        ? 'var(--color-accent)'
+                        : EXPENSE_CHART_COLORS[index % EXPENSE_CHART_COLORS.length]
+                  }
+                  cursor="pointer"
+                  onClick={() =>
+                    onSelectCategory(selectedCategory === entry.category ? '' : entry.category)
+                  }
+                />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      )}
+    </div>
+  </article>
+)
+
+const ProjectProgressChart: FC<{ data: ProjectReportRow[] }> = ({ data }) => (
+  <article className="reports-chart-card reports-chart-card--wide">
+    <header className="reports-chart-card__header">
+      <div>
+        <h3>Avance de proyectos</h3>
+        <p>Progreso actual por proyecto, con los filtros seleccionados</p>
+      </div>
+      <BarChart3 size={18} aria-hidden="true" />
+    </header>
+    <div className="reports-chart-card__plot reports-chart-card__plot--projects">
+      {data.length === 0 ? (
+        <p className="reports-chart-card__empty">
+          No hay proyectos para los filtros seleccionados.
+        </p>
+      ) : (
+        <ResponsiveContainer width="100%" height={336}>
+          <BarChart
+            data={data}
+            layout="vertical"
+            margin={{ top: 4, right: 24, left: 8, bottom: 4 }}
+          >
+            <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 5" horizontal={false} />
+            <XAxis
+              type="number"
+              domain={[0, 100]}
+              tickFormatter={value => `${value}%`}
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: 'var(--color-text-tertiary)', fontSize: 11 }}
+            />
+            <YAxis
+              type="category"
+              dataKey="name"
+              width={176}
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: 'var(--color-text-secondary)', fontSize: 11 }}
+            />
+            <Tooltip
+              cursor={false}
+              formatter={value => [`${Number(value)}%`, 'Avance']}
+              contentStyle={{
+                background: 'var(--color-bg-surface)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--color-text-primary)',
+                boxShadow: 'var(--shadow-lg)',
+              }}
+              labelStyle={{ color: 'var(--color-text-secondary)' }}
+              itemStyle={{ color: 'var(--color-text-primary)' }}
+            />
+            <Bar dataKey="progress" name="Avance" radius={[0, 5, 5, 0]} maxBarSize={22}>
+              {data.map(project => (
+                <Cell key={project.id} fill={PROJECT_STATUS_COLORS[project.status]} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      )}
+    </div>
+  </article>
+)
 
 const projectReportColumns: ExportColumn<ProjectReportRow>[] = [
   { header: 'Código', accessor: r => r.code },
@@ -43,6 +427,7 @@ const projectReportColumns: ExportColumn<ProjectReportRow>[] = [
   { header: 'Margen', accessor: r => r.margin },
   { header: 'Hs Estimadas', accessor: r => r.estimatedHours },
   { header: 'Hs Reales', accessor: r => r.loggedHours },
+  { header: 'Avance (%)', accessor: r => r.progress },
   { header: 'Estado', accessor: r => r.statusLabel },
 ]
 
@@ -57,10 +442,38 @@ export const ReportsPage: FC = () => {
 
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
+  const [reportPeriod, setReportPeriod] = useState<ReportPeriod>('all')
   const [currencyFilter, setCurrencyFilter] = useState<'' | 'ARS' | 'USD'>('')
   const [clientIdFilter, setClientIdFilter] = useState('')
   const [ownerFilter, setOwnerFilter] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
+
+  function applyPeriod(period: Exclude<ReportPeriod, 'custom'>) {
+    if (period === 'all') {
+      setDateFrom('')
+      setDateTo('')
+      setReportPeriod('all')
+      return
+    }
+
+    const today = new Date()
+    const end = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+    const start = new Date(end)
+    if (period === '7d') start.setDate(start.getDate() - 6)
+    if (period === '30d') start.setDate(start.getDate() - 29)
+    if (period === 'month') start.setDate(1)
+    setDateFrom(toLocalDateInputValue(start))
+    setDateTo(toLocalDateInputValue(end))
+    setReportPeriod(period)
+  }
+
+  function clearFilters() {
+    applyPeriod('all')
+    setCurrencyFilter('')
+    setClientIdFilter('')
+    setOwnerFilter('')
+    setCategoryFilter('')
+  }
 
   const owners = useMemo(() => {
     const set = new Set<string>()
@@ -136,6 +549,7 @@ export const ReportsPage: FC = () => {
     () =>
       transactions.filter(tx => {
         const cur = resolveTxCurrency(tx)
+        if (tx.status === 'voided') return false
         if (currencyFilter && cur !== currencyFilter) return false
         if (clientIdFilter && tx.clientId !== clientIdFilter) return false
         if (categoryFilter && tx.category !== categoryFilter) return false
@@ -170,6 +584,23 @@ export const ReportsPage: FC = () => {
     return out
   }, [filteredTxs])
 
+  const cashFlowByCurrency = useMemo(() => {
+    const out: Record<'ARS' | 'USD', CashFlowPoint[]> = { ARS: [], USD: [] }
+    for (const currency of ['ARS', 'USD'] as const) {
+      const byDate = new Map<string, CashFlowPoint>()
+      for (const tx of filteredTxs) {
+        if (resolveTxCurrency(tx) !== currency) continue
+        const date = tx.date?.slice(0, 10) || 'Sin fecha'
+        const point = byDate.get(date) ?? { date, income: 0, expense: 0 }
+        if (tx.type === 'income') point.income += tx.amount
+        else point.expense += tx.amount
+        byDate.set(date, point)
+      }
+      out[currency] = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date))
+    }
+    return out
+  }, [filteredTxs])
+
   const expensesByCategory = useMemo(() => {
     const map = new Map<string, { ARS: number; USD: number }>()
     for (const tx of filteredTxs) {
@@ -181,6 +612,19 @@ export const ReportsPage: FC = () => {
     }
     return Array.from(map.entries())
   }, [filteredTxs])
+
+  const expenseChartData = useMemo(() => {
+    const toChartRows = (currency: 'ARS' | 'USD') =>
+      expensesByCategory
+        .map(([category, totals]) => ({
+          category,
+          name: getCashCategoryDisplay(category).label,
+          amount: totals[currency],
+        }))
+        .filter(row => row.amount > 0)
+        .sort((a, b) => b.amount - a.amount)
+    return { ARS: toChartRows('ARS'), USD: toChartRows('USD') }
+  }, [expensesByCategory])
 
   const receivablesPending = useMemo(() => {
     const out: Record<'ARS' | 'USD', number> = { ARS: 0, USD: 0 }
@@ -225,6 +669,8 @@ export const ReportsPage: FC = () => {
             margin: p.budget - sameCurrencyCosts,
             estimatedHours: p.estimatedHours ?? 0,
             loggedHours,
+            progress: p.progress,
+            status: p.status,
             statusLabel: PROJECT_STATUS_META[p.status].label,
           }
         }),
@@ -234,14 +680,24 @@ export const ReportsPage: FC = () => {
 
   const totalHoursLogged = projectRows.reduce((s, r) => s + r.loggedHours, 0)
   const totalHoursEstimated = projectRows.reduce((s, r) => s + r.estimatedHours, 0)
+  const visibleCurrencies = (['ARS', 'USD'] as const).filter(
+    currency => !currencyFilter || currencyFilter === currency
+  )
+  const activeFiltersCount = [
+    reportPeriod !== 'all' && (reportPeriod !== 'custom' || Boolean(dateFrom || dateTo)),
+    Boolean(currencyFilter),
+    Boolean(clientIdFilter),
+    Boolean(ownerFilter),
+    Boolean(categoryFilter),
+  ].filter(Boolean).length
 
   return (
-    <div className="innov-module-page page-enter">
+    <div className="innov-module-page reports-page page-enter">
       <header className="page-header">
         <div>
           <h2 className="page-header__title">Reportes y Analítica</h2>
           <p className="page-header__subtitle">
-            Indicadores comerciales, rentabilidad por proyecto, horas trabajadas y caja con monedas separadas
+            Indicadores comerciales, rentabilidad, proyectos y evolución de caja en tiempo real
           </p>
         </div>
         <div className="innov-module-actions">
@@ -254,75 +710,132 @@ export const ReportsPage: FC = () => {
         </div>
       </header>
 
-      {/* Filtros */}
-      <div className="innov-filters-bar">
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--color-text-tertiary)' }}>
-          <Filter size={15} />
-          <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 600 }}>Filtros:</span>
+      <section
+        className="innov-filters-bar reports-filter-panel"
+        aria-labelledby="reports-filter-title"
+      >
+        <div className="reports-filter-panel__top">
+          <div className="reports-filters-bar__label" id="reports-filter-title">
+            <Filter size={15} />
+            <span>Filtros del reporte</span>
+          </div>
+          <div className="reports-period-toggle" role="group" aria-label="Período rápido">
+            {(
+              [
+                ['all', 'Todo'],
+                ['7d', '7 días'],
+                ['30d', '30 días'],
+                ['month', 'Este mes'],
+              ] as const
+            ).map(([period, label]) => (
+              <button
+                type="button"
+                key={period}
+                className={reportPeriod === period ? 'is-active' : ''}
+                aria-pressed={reportPeriod === period}
+                onClick={() => applyPeriod(period)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <input
-          type="date"
-          className="innov-filters-bar__select"
-          aria-label="Desde"
-          value={dateFrom}
-          onChange={e => setDateFrom(e.target.value)}
-        />
-        <input
-          type="date"
-          className="innov-filters-bar__select"
-          aria-label="Hasta"
-          value={dateTo}
-          onChange={e => setDateTo(e.target.value)}
-        />
-        <select
-          className="innov-filters-bar__select"
-          value={currencyFilter}
-          onChange={e => setCurrencyFilter(e.target.value as '' | 'ARS' | 'USD')}
-        >
-          <option value="">Todas las monedas (separadas)</option>
-          <option value="USD">Solo USD</option>
-          <option value="ARS">Solo ARS</option>
-        </select>
-        <select
-          className="innov-filters-bar__select"
-          value={clientIdFilter}
-          onChange={e => setClientIdFilter(e.target.value)}
-        >
-          <option value="">Todos los clientes</option>
-          {clients.map(c => (
-            <option key={c.id} value={c.id}>
-              {c.clientName}
-            </option>
-          ))}
-        </select>
-        <select
-          className="innov-filters-bar__select"
-          value={ownerFilter}
-          onChange={e => setOwnerFilter(e.target.value)}
-        >
-          <option value="">Todos los responsables</option>
-          {owners.map(o => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
-        <select
-          className="innov-filters-bar__select"
-          value={categoryFilter}
-          onChange={e => setCategoryFilter(e.target.value)}
-        >
-          <option value="">Todas las categorías de caja</option>
-          {txCategories.map(cat => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
-      </div>
+        <div className="reports-filter-panel__controls">
+          <label className="reports-filter-date">
+            <span>Desde</span>
+            <input
+              type="date"
+              className="innov-filters-bar__select"
+              aria-label="Desde"
+              value={dateFrom}
+              onChange={e => {
+                setDateFrom(e.target.value)
+                setReportPeriod('custom')
+              }}
+            />
+          </label>
+          <label className="reports-filter-date">
+            <span>Hasta</span>
+            <input
+              type="date"
+              className="innov-filters-bar__select"
+              aria-label="Hasta"
+              value={dateTo}
+              onChange={e => {
+                setDateTo(e.target.value)
+                setReportPeriod('custom')
+              }}
+            />
+          </label>
+          <select
+            className="innov-filters-bar__select"
+            aria-label="Moneda"
+            value={currencyFilter}
+            onChange={e => setCurrencyFilter(e.target.value as '' | 'ARS' | 'USD')}
+          >
+            <option value="">Todas las monedas (separadas)</option>
+            <option value="USD">Solo USD</option>
+            <option value="ARS">Solo ARS</option>
+          </select>
+          <select
+            className="innov-filters-bar__select"
+            aria-label="Cliente"
+            value={clientIdFilter}
+            onChange={e => setClientIdFilter(e.target.value)}
+          >
+            <option value="">Todos los clientes</option>
+            {clients.map(c => (
+              <option key={c.id} value={c.id}>
+                {c.clientName}
+              </option>
+            ))}
+          </select>
+          <select
+            className="innov-filters-bar__select"
+            aria-label="Responsable"
+            value={ownerFilter}
+            onChange={e => setOwnerFilter(e.target.value)}
+          >
+            <option value="">Todos los responsables</option>
+            {owners.map(o => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+          <select
+            className="innov-filters-bar__select"
+            aria-label="Categoría de caja"
+            value={categoryFilter}
+            onChange={e => setCategoryFilter(e.target.value)}
+          >
+            <option value="">Todas las categorías de caja</option>
+            {txCategories.map(cat => (
+              <option key={cat} value={cat}>
+                {getCashCategoryDisplay(cat).label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="reports-filter-panel__summary">
+          <span>
+            <strong>{filteredTxs.length}</strong> movimientos ·{' '}
+            <strong>{projectRows.length}</strong> proyectos en este reporte
+          </span>
+          {activeFiltersCount > 0 && (
+            <button type="button" onClick={clearFilters}>
+              <RotateCcw size={13} aria-hidden="true" />
+              Limpiar {activeFiltersCount} filtro{activeFiltersCount === 1 ? '' : 's'}
+            </button>
+          )}
+        </div>
+      </section>
 
-      {/* KPIs Comerciales y Operativos */}
-      <div className="innov-kpi-strip" role="list" aria-label="Indicadores ejecutivos">
+      <div
+        className="innov-kpi-strip reports-kpi-strip"
+        role="list"
+        aria-label="Indicadores ejecutivos"
+      >
         <div className="innov-kpi-mini" role="listitem">
           <span className="innov-kpi-mini__label">Clientes Activos / Total</span>
           <span className="innov-kpi-mini__value">
@@ -353,108 +866,94 @@ export const ReportsPage: FC = () => {
         </div>
       </div>
 
-      {/* Resumen Financiero por Moneda Separada */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(18rem, 1fr))',
-          gap: 'var(--space-4)',
-        }}
-      >
-        {(['ARS', 'USD'] as const)
-          .filter(cur => !currencyFilter || currencyFilter === cur)
-          .map(cur => {
-            const net = cashByCurrency[cur].income - cashByCurrency[cur].expense
-            return (
-              <div
-                key={cur}
-                style={{
-                  background: 'var(--color-bg-surface)',
-                  border: '0.0625rem solid var(--color-border)',
-                  borderRadius: 'var(--radius-lg)',
-                  padding: 'var(--space-4)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 'var(--space-2)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong>Evolución Financiera ({cur})</strong>
-                  <Badge label={cur} variant={cur === 'USD' ? 'accent' : 'info'} />
+      <section className="reports-currency-grid" aria-label="Resumen financiero por moneda">
+        {visibleCurrencies.map(currency => {
+          const net = cashByCurrency[currency].income - cashByCurrency[currency].expense
+          return (
+            <article
+              className="reports-currency-card"
+              data-currency={currency.toLowerCase()}
+              data-selected={currencyFilter === currency}
+              key={currency}
+            >
+              <header className="reports-currency-card__header">
+                <div>
+                  <span className="reports-currency-card__eyebrow">Resumen financiero</span>
+                  <h3>Operación en {currency}</h3>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--font-size-sm)' }}>
-                  <span>Ingresos cobrados:</span>
-                  <strong style={{ color: 'var(--color-success)' }}>
-                    {formatCashAmount(cashByCurrency[cur].income, cur)}
+                <Badge label={currency} variant={currency === 'USD' ? 'accent' : 'info'} />
+              </header>
+              <div className="reports-currency-card__metrics">
+                <div>
+                  <span>Ingresos cobrados</span>
+                  <strong className="is-income">
+                    {formatCashAmount(cashByCurrency[currency].income, currency)}
                   </strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--font-size-sm)' }}>
-                  <span>Egresos registrados:</span>
-                  <strong style={{ color: 'var(--color-danger)' }}>
-                    {formatCashAmount(cashByCurrency[cur].expense, cur)}
+                <div>
+                  <span>Egresos registrados</span>
+                  <strong className="is-expense">
+                    {formatCashAmount(cashByCurrency[currency].expense, currency)}
                   </strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--font-size-sm)' }}>
-                  <span>Resultado neto caja ({cur}):</span>
-                  <strong>{formatCashAmount(net, cur)}</strong>
+                <div>
+                  <span>Resultado neto</span>
+                  <strong className={net >= 0 ? 'is-income' : 'is-expense'}>
+                    {formatCashAmount(net, currency)}
+                  </strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--font-size-sm)' }}>
-                  <span>Cuentas por cobrar pendientes:</span>
-                  <strong style={{ color: 'var(--color-warning)' }}>
-                    {formatCashAmount(receivablesPending[cur], cur)}
+                <div>
+                  <span>Cuentas por cobrar</span>
+                  <strong className="is-pending">
+                    {formatCashAmount(receivablesPending[currency], currency)}
                   </strong>
                 </div>
               </div>
-            )
-          })}
-      </div>
+              <button
+                type="button"
+                className="reports-currency-card__action"
+                aria-pressed={currencyFilter === currency}
+                onClick={() => setCurrencyFilter(currencyFilter === currency ? '' : currency)}
+              >
+                {currencyFilter === currency ? 'Ver ambas monedas' : `Ver solo ${currency}`}
+              </button>
+            </article>
+          )
+        })}
+      </section>
 
-      {/* Egresos por categoría */}
-      <div
-        style={{
-          background: 'var(--color-bg-surface)',
-          border: '0.0625rem solid var(--color-border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: 'var(--space-4)',
-        }}
-      >
-        <h3 style={{ fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-3)' }}>
-          <BarChart3 size={15} style={{ marginRight: '0.35rem', verticalAlign: 'middle' }} />
-          Egresos por Categoría
-        </h3>
-        {expensesByCategory.length === 0 ? (
-          <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-tertiary)' }}>
-            Sin egresos registrados en el período seleccionado.
-          </p>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(14rem, 1fr))', gap: 'var(--space-3)' }}>
-            {expensesByCategory.map(([cat, totals]) => (
-              <div
-                key={cat}
-                style={{
-                  padding: 'var(--space-3)',
-                  background: 'var(--color-bg-base)',
-                  border: '0.0625rem solid var(--color-border)',
-                  borderRadius: 'var(--radius-md)',
-                  fontSize: 'var(--font-size-xs)',
-                }}
-              >
-                <div style={{ fontWeight: 600, textTransform: 'uppercase' }}>{cat}</div>
-                {totals.ARS > 0 && <div>ARS: {formatCashAmount(totals.ARS, 'ARS')}</div>}
-                {totals.USD > 0 && <div>USD: {formatCashAmount(totals.USD, 'USD')}</div>}
-              </div>
-            ))}
+      <section className="reports-chart-grid" aria-label="Evolución diaria de caja">
+        {visibleCurrencies.map(currency => (
+          <CashFlowChart key={currency} currency={currency} data={cashFlowByCurrency[currency]} />
+        ))}
+      </section>
+
+      <section className="reports-chart-grid" aria-label="Egresos por categoría">
+        {visibleCurrencies.map(currency => (
+          <ExpenseCategoryChart
+            key={currency}
+            currency={currency}
+            data={expenseChartData[currency]}
+            selectedCategory={categoryFilter}
+            onSelectCategory={setCategoryFilter}
+          />
+        ))}
+      </section>
+
+      <section className="reports-project-section" aria-label="Avance de proyectos">
+        <ProjectProgressChart data={projectRows} />
+      </section>
+
+      <section className="reports-project-table">
+        <header className="reports-project-table__header">
+          <div>
+            <h3>Rentabilidad y horas por proyecto</h3>
+            <p>Detalle de costos, márgenes y capacidad del equipo</p>
           </div>
-        )}
-      </div>
-
-      {/* Rentabilidad y Horas por Proyecto */}
-      <div>
-        <h3 style={{ fontSize: 'var(--font-size-md)', marginBottom: 'var(--space-3)' }}>
-          Rentabilidad y Horas por Proyecto
-        </h3>
+          <span>{projectRows.length} proyectos</span>
+        </header>
         {projectRows.length === 0 ? (
-          <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-tertiary)' }}>
+          <p className="reports-project-table__empty">
             No hay proyectos para los filtros seleccionados.
           </p>
         ) : (
@@ -462,7 +961,10 @@ export const ReportsPage: FC = () => {
             data={projectRows}
             keyExtractor={r => r.id}
             columns={[
-              { header: 'Código', accessor: r => <span className="innov-code-badge">{r.code}</span> },
+              {
+                header: 'Código',
+                accessor: r => <span className="innov-code-badge">{r.code}</span>,
+              },
               {
                 header: 'Proyecto',
                 accessor: r => (
@@ -503,11 +1005,27 @@ export const ReportsPage: FC = () => {
                 header: 'Horas (Real / Est.)',
                 accessor: r => `${r.loggedHours}h / ${r.estimatedHours}h`,
               },
-              { header: 'Estado', accessor: r => r.statusLabel },
+              {
+                header: 'Avance',
+                accessor: r => (
+                  <span className="reports-table-progress">
+                    <span>
+                      <i style={{ width: `${r.progress}%` }} />
+                    </span>
+                    <strong>{r.progress}%</strong>
+                  </span>
+                ),
+              },
+              {
+                header: 'Estado',
+                accessor: r => (
+                  <Badge label={r.statusLabel} variant={PROJECT_STATUS_META[r.status].variant} />
+                ),
+              },
             ]}
           />
         )}
-      </div>
+      </section>
     </div>
   )
 }

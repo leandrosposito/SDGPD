@@ -13,7 +13,7 @@ import type {
 import { computeCashClosingDifference, isValidCountedAmount } from '@/shared/utils/cashClosing'
 import type { PageQuery, PageResult, ExportResult } from '@/shared/types/pagination.types'
 import { MAX_EXPORT_ROWS } from '@/shared/types/pagination.types'
-import { CASH_MOCK_DATA } from '@/data/mock/cash.data'
+import { CASH_MOCK_DATA, CASH_RECEIVABLES_MOCK } from '@/data/mock/cash.data'
 import { httpClient } from '@/shared/api/httpClient'
 import { ApiError } from '@/shared/api/ApiError'
 import { readPersisted, writePersisted } from '@/shared/utils/localPersistence'
@@ -92,7 +92,7 @@ let cashConversionsStore: CurrencyConversionRecord[] = readPersisted<CurrencyCon
 )
 let receivablesStore: ReceivablePayable[] = readPersisted<ReceivablePayable[]>(
   CASH_RECEIVABLES_KEY,
-  []
+  structuredClone(CASH_RECEIVABLES_MOCK)
 )
 
 const INITIAL_BALANCE = CASH_MOCK_DATA.initialBalance
@@ -207,7 +207,6 @@ export async function getCashTransactionsPage(
     method: 'GET',
     path: '/cash/transactions',
     params: {
-      empresaId: query.filters.empresaId,
       currency: query.filters.currency,
       page: query.page,
       pageSize: query.pageSize,
@@ -262,7 +261,7 @@ export async function exportCashTransactions(
   return httpClient.request<ExportResult<CashTransaction>>({
     method: 'GET',
     path: '/cash/transactions/export',
-    params: { empresaId: filters.empresaId, currency: filters.currency },
+    params: { currency: filters.currency },
     mock: () => {
       const base = filters.currency
         ? cashTransactionsDTOStore.filter(
@@ -293,7 +292,7 @@ function isClosedTodayForCurrency(currency: CashCurrency): boolean {
 }
 
 export async function createCashTransaction(
-  empresaId: string,
+  _empresaId: string,
   input: CashTransactionFormInput
 ): Promise<CashTransaction> {
   const currency = resolveTxCurrency(input)
@@ -301,7 +300,7 @@ export async function createCashTransaction(
     method: 'POST',
     service: 'innov',
     path: '/innov/finance/transactions',
-    body: { empresaId, ...cashTransactionFormInputToDTO({ ...input, currency }) },
+    body: cashTransactionFormInputToDTO({ ...input, currency }),
     mock: () => {
       if (isClosedTodayForCurrency(currency)) {
         throw new ApiError(
@@ -350,7 +349,7 @@ export interface UpdateCashTransactionInput {
 }
 
 export async function updateCashTransaction(
-  empresaId: string,
+  _empresaId: string,
   txId: string,
   input: UpdateCashTransactionInput
 ): Promise<CashTransaction> {
@@ -358,7 +357,7 @@ export async function updateCashTransaction(
     method: 'PUT',
     service: 'innov',
     path: `/innov/finance/transactions/${txId}`,
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       const target = cashTransactionsDTOStore.find(t => t.id === txId)
       if (!target) {
@@ -382,7 +381,7 @@ export async function updateCashTransaction(
 }
 
 export async function voidCashTransaction(
-  empresaId: string,
+  _empresaId: string,
   txId: string,
   reason: string
 ): Promise<CashTransaction> {
@@ -390,7 +389,7 @@ export async function voidCashTransaction(
     method: 'POST',
     service: 'innov',
     path: `/innov/finance/transactions/${txId}/void`,
-    body: { empresaId, reason },
+    body: { reason },
     mock: () => {
       const cleanReason = reason.trim()
       if (!cleanReason) {
@@ -428,14 +427,14 @@ export interface CloseCashInput {
 }
 
 export async function getCashClosing(
-  empresaId: string,
+  _empresaId: string,
   signal?: AbortSignal,
   currency: CashCurrency = 'ARS'
 ): Promise<CashClosing | null> {
   return httpClient.request<CashClosing | null>({
     method: 'GET',
     path: '/cash/closing',
-    params: { empresaId, currency },
+    params: { currency },
     signal,
     mock: () => {
       const today = todayIsoDate()
@@ -448,20 +447,19 @@ export async function getCashClosing(
 }
 
 export async function getCashClosingsHistory(
-  empresaId: string,
+  _empresaId: string,
   signal?: AbortSignal
 ): Promise<CashClosing[]> {
   return httpClient.request<CashClosing[]>({
     method: 'GET',
     path: '/cash/closings',
-    params: { empresaId },
     signal,
     mock: () => structuredClone(cashClosingsStore),
   })
 }
 
 export async function closeCash(
-  empresaId: string,
+  _empresaId: string,
   input: CloseCashInput
 ): Promise<CloseCashResult> {
   const currency = input.currency ?? 'ARS'
@@ -469,7 +467,7 @@ export async function closeCash(
     method: 'POST',
     service: 'innov',
     path: '/innov/finance/closings',
-    body: { empresaId, ...input, currency },
+    body: { ...input, currency },
     mock: () => {
       if (isClosedTodayForCurrency(currency)) {
         return { success: false, reason: 'already-closed' }

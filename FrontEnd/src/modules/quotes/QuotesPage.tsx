@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FC } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { FileSpreadsheet, Plus, Search } from 'lucide-react'
+import { ArrowUpRight, FileSpreadsheet, LayoutGrid, List, Plus, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Quote, QuoteFormInput, QuoteStatus } from '@/shared/types/quote.types'
 import { usePagedQuery } from '@/shared/hooks/usePagedQuery'
@@ -32,6 +32,7 @@ import { QuoteFormModal } from './components/QuoteFormModal'
 import { QuoteDetailPanel } from './components/QuoteDetailPanel'
 import { QuoteDocumentModal } from './components/QuoteDocumentModal'
 import '@/modules/projects/ProjectsPage.css'
+import './QuotesPage.css'
 
 const exportColumns: ExportColumn<Quote>[] = [
   { header: 'Número', accessor: q => q.quoteNumber },
@@ -61,6 +62,7 @@ export const QuotesPage: FC = () => {
   const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
   const [isDocOpen, setIsDocOpen] = useState(false)
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
 
   const urlState = useUrlListState<QuotesSortField, 'q' | 'status'>({
     sortFields: ['quoteNumber', 'issueDate', 'validUntil', 'total'],
@@ -144,7 +146,11 @@ export const QuotesPage: FC = () => {
         nextStatus,
         session?.fullName
       )
-      setSelectedQuote(updated)
+      setSelectedQuote(current =>
+        current?.id === updated.id
+          ? { ...current, status: updated.status, updatedAt: new Date().toISOString() }
+          : current
+      )
       toast.success(`Presupuesto marcado como ${QUOTE_STATUS_META[nextStatus].label}.`)
       refetch()
     } catch {
@@ -167,8 +173,7 @@ export const QuotesPage: FC = () => {
   async function handleConvert(q: Quote) {
     if (!empresaId) return
     try {
-      const res = await convertQuoteToContractAndProject(empresaId, q.id)
-      setSelectedQuote(res.quote)
+      await convertQuoteToContractAndProject(empresaId, q.id)
       toast.success('Contrato y Proyecto generados desde el presupuesto.')
       refetch()
       navigate('/contratos')
@@ -189,6 +194,26 @@ export const QuotesPage: FC = () => {
           </p>
         </div>
         <div className="innov-module-actions">
+          <div className="quotes-view-toggle" role="group" aria-label="Vista de presupuestos">
+            <button
+              type="button"
+              className={`client-modal-btn ${viewMode === 'cards' ? 'client-modal-btn--primary' : 'client-modal-btn--outline'}`}
+              onClick={() => setViewMode('cards')}
+              aria-pressed={viewMode === 'cards'}
+            >
+              <LayoutGrid size={15} aria-hidden="true" />
+              Tarjetas
+            </button>
+            <button
+              type="button"
+              className={`client-modal-btn ${viewMode === 'table' ? 'client-modal-btn--primary' : 'client-modal-btn--outline'}`}
+              onClick={() => setViewMode('table')}
+              aria-pressed={viewMode === 'table'}
+            >
+              <List size={15} aria-hidden="true" />
+              Tabla
+            </button>
+          </div>
           <ExportButton
             fileNamePrefix="presupuestos-innov"
             columns={exportColumns}
@@ -287,55 +312,122 @@ export const QuotesPage: FC = () => {
           fallbackTitle="Error al mostrar presupuestos."
           fallbackMessage="Reintentá o volvé al inicio."
         >
-          <FetchingOverlay isFetching={isFetching}>
-            <Table
-              data={quotes}
-              keyExtractor={q => q.id}
-              emptyMessage="No hay presupuestos que coincidan con el filtro."
-              columns={[
-                { header: 'Número', accessor: row => <span className="font-mono text-xs">{row.quoteNumber}</span> },
-                {
-                  header: 'Propuesta',
-                  accessor: row => (
-                    <div className="innov-cell-stack">
-                      <span className="font-medium">{row.description || 'Sin título'}</span>
-                      <span className="innov-cell-sub">v{row.version} · {row.items.length} concepto(s)</span>
-                    </div>
-                  ),
-                },
-                { header: 'Cliente', accessor: 'clientName' },
-                {
-                  header: 'Total',
-                  align: 'right',
-                  accessor: row => `${row.currency} ${row.total.toLocaleString('es-AR')}`,
-                },
-                { header: 'Vence', accessor: row => row.validUntil || '—' },
-                {
-                  header: 'Estado',
-                  accessor: row => {
-                    const m = QUOTE_STATUS_META[row.status]
-                    return <Badge label={m.label} variant={m.variant} />
+          {viewMode === 'cards' ? (
+            <FetchingOverlay isFetching={isFetching}>
+              {quotes.length === 0 ? (
+                <div className="table-empty">No hay presupuestos que coincidan con el filtro.</div>
+              ) : (
+                <div className="quotes-card-grid" aria-label="Propuestas comerciales">
+                  {quotes.map(quote => {
+                    const statusMeta = QUOTE_STATUS_META[quote.status]
+                    return (
+                      <article key={quote.id} className="quote-card" data-status={quote.status}>
+                        <div className="quote-card__header">
+                          <div className="quote-card__number">
+                            <FileSpreadsheet size={16} aria-hidden="true" />
+                            {quote.quoteNumber}
+                          </div>
+                          <Badge label={statusMeta.label} variant={statusMeta.variant} />
+                        </div>
+                        <div className="quote-card__content">
+                          <h3 className="quote-card__title">
+                            {quote.description || 'Propuesta comercial'}
+                          </h3>
+                          <p className="quote-card__client">{quote.clientName}</p>
+                          <div className="quote-card__amount">
+                            <span className="quote-card__amount-label">Valor de la propuesta</span>
+                            <span className="quote-card__amount-value">
+                              {quote.currency}{' '}
+                              {quote.total.toLocaleString('es-AR', {
+                                minimumFractionDigits: 0,
+                                maximumFractionDigits: 2,
+                              })}
+                            </span>
+                          </div>
+                          <div className="quote-card__details">
+                            <span>{quote.items.length} concepto(s)</span>
+                            <span>Válido hasta {quote.validUntil || '—'}</span>
+                          </div>
+                        </div>
+                        <div className="quote-card__footer">
+                          <span className="quote-card__version">
+                            Versión {quote.version} · Emitido {quote.issueDate}
+                          </span>
+                          <button
+                            type="button"
+                            className="quote-card__action"
+                            onClick={() => {
+                              setSelectedQuote(quote)
+                              setIsDetailOpen(true)
+                            }}
+                            aria-label={`Ver detalle de ${quote.quoteNumber}`}
+                          >
+                            Ver propuesta
+                            <ArrowUpRight size={15} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </FetchingOverlay>
+          ) : (
+            <FetchingOverlay isFetching={isFetching}>
+              <Table
+                data={quotes}
+                keyExtractor={q => q.id}
+                emptyMessage="No hay presupuestos que coincidan con el filtro."
+                columns={[
+                  {
+                    header: 'Número',
+                    accessor: row => <span className="font-mono text-xs">{row.quoteNumber}</span>,
                   },
-                },
-                {
-                  header: 'Acciones',
-                  align: 'right',
-                  accessor: row => (
-                    <button
-                      type="button"
-                      className="innov-row-btn"
-                      onClick={() => {
-                        setSelectedQuote(row)
-                        setIsDetailOpen(true)
-                      }}
-                    >
-                      Ver detalle
-                    </button>
-                  ),
-                },
-              ]}
-            />
-          </FetchingOverlay>
+                  {
+                    header: 'Propuesta',
+                    accessor: row => (
+                      <div className="innov-cell-stack">
+                        <span className="font-medium">{row.description || 'Sin título'}</span>
+                        <span className="innov-cell-sub">
+                          v{row.version} · {row.items.length} concepto(s)
+                        </span>
+                      </div>
+                    ),
+                  },
+                  { header: 'Cliente', accessor: 'clientName' },
+                  {
+                    header: 'Total',
+                    align: 'right',
+                    accessor: row => `${row.currency} ${row.total.toLocaleString('es-AR')}`,
+                  },
+                  { header: 'Vence', accessor: row => row.validUntil || '—' },
+                  {
+                    header: 'Estado',
+                    accessor: row => {
+                      const m = QUOTE_STATUS_META[row.status]
+                      return <Badge label={m.label} variant={m.variant} />
+                    },
+                  },
+                  {
+                    header: 'Acciones',
+                    align: 'right',
+                    accessor: row => (
+                      <button
+                        type="button"
+                        className="innov-row-btn"
+                        onClick={() => {
+                          setSelectedQuote(row)
+                          setIsDetailOpen(true)
+                        }}
+                      >
+                        Ver detalle
+                      </button>
+                    ),
+                  },
+                ]}
+              />
+            </FetchingOverlay>
+          )}
           <Pagination
             currentPage={page}
             totalPages={totalPages}

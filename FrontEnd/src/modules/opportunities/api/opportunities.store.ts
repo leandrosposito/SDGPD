@@ -1,9 +1,16 @@
 import type { Opportunity } from '@/shared/types/opportunity.types'
 import { readPersisted, writePersisted } from '@/shared/utils/localPersistence'
+import {
+  INNOV_DEMO_OPPORTUNITIES,
+  INNOV_DEMO_EXTRA_OPPORTUNITIES,
+} from '@/data/mock/innovDemo.data'
 
 const STORAGE_KEY = 'opportunities'
 
-let opportunitiesStore: Opportunity[] = readPersisted<Opportunity[]>(STORAGE_KEY, [])
+let opportunitiesStore: Opportunity[] = readPersisted<Opportunity[]>(
+  STORAGE_KEY,
+  structuredClone([...INNOV_DEMO_OPPORTUNITIES, ...INNOV_DEMO_EXTRA_OPPORTUNITIES])
+)
 
 export function listOpportunities(): Opportunity[] {
   return opportunitiesStore

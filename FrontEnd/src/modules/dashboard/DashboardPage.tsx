@@ -71,6 +71,7 @@ const InnovDayOneDashboard: FC = () => {
   useSessionStore(s => s.session?.company.id)
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('all')
   const [currencyFilter, setCurrencyFilter] = useState<CurrencyFilter>('all')
+  const { data: dashboardData, isLoading: dashboardLoading } = useDashboard()
 
   const clients = listClients()
   const crmProfiles = listAllClientCrmProfiles()
@@ -81,6 +82,32 @@ const InnovDayOneDashboard: FC = () => {
   const tasks = listTasks()
   const allTxs = listAllCashTransactionsSnapshot()
   const receivables = listReceivablesSnapshot()
+  const featuredClient = clients.find(client => client.clientName === 'Grupo Horizonte')
+  const featuredOpportunity = opportunities.find(
+    opportunity => opportunity.clientName === featuredClient?.clientName
+  )
+  const featuredQuote = quotes.find(
+    quote => quote.clientName === featuredClient?.clientName && quote.status === 'approved'
+  )
+  const featuredContract = contracts.find(
+    contract =>
+      contract.clientName === featuredClient?.clientName &&
+      (contract.status === 'active' || contract.status === 'signed')
+  )
+  const featuredProject = projects.find(
+    project => project.clientName === featuredClient?.clientName && project.status !== 'cancelled'
+  )
+  const salesStory =
+    featuredClient && featuredOpportunity && featuredQuote && featuredContract && featuredProject
+      ? {
+          client: featuredClient,
+          opportunity: featuredOpportunity,
+          quote: featuredQuote,
+          contract: featuredContract,
+          project: featuredProject,
+        }
+      : null
+  const salesStoryQuery = salesStory ? `?q=${encodeURIComponent(salesStory.client.clientName)}` : ''
 
   const activeClients = clients.filter(c => c.isActive).length
   const openOpportunities = opportunities.filter(
@@ -137,7 +164,8 @@ const InnovDayOneDashboard: FC = () => {
   }
 
   const todayIso = new Date().toISOString().slice(0, 10)
-  const dueItems: Array<{ id: string; kind: string; title: string; date: string; route: string }> = []
+  const dueItems: Array<{ id: string; kind: string; title: string; date: string; route: string }> =
+    []
   for (const q of pendingQuotes) {
     if (q.validUntil && q.validUntil >= todayIso) {
       dueItems.push({
@@ -171,7 +199,13 @@ const InnovDayOneDashboard: FC = () => {
   }
   const upcomingDueDates = dueItems.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6)
 
-  const actionsList: Array<{ id: string; entity: string; action: string; date: string; route: string }> = []
+  const actionsList: Array<{
+    id: string
+    entity: string
+    action: string
+    date: string
+    route: string
+  }> = []
   for (const o of openOpportunities) {
     if (o.nextAction || o.followUpDate) {
       actionsList.push({
@@ -295,6 +329,112 @@ const InnovDayOneDashboard: FC = () => {
         </div>
       </section>
 
+      {import.meta.env.MODE === 'demo' && salesStory && (
+        <section className="innov-sales-tour" aria-label="Recorrido comercial sugerido">
+          <header className="innov-sales-tour__header">
+            <div className="innov-sales-tour__intro">
+              <span className="innov-sales-tour__eyebrow">RECORRIDO COMERCIAL · 5 MIN</span>
+              <h2>De una necesidad a una operación en marcha</h2>
+              <p>
+                Seguí una misma historia de principio a fin: {salesStory.client.clientName} y su
+                proyecto {salesStory.project.name}.
+              </p>
+            </div>
+            <div className="innov-sales-tour__result">
+              <span>CASO CONECTADO</span>
+              <strong>
+                {formatCashAmount(salesStory.contract.amount, salesStory.contract.currency)}
+              </strong>
+              <small>Propuesta aprobada · Proyecto al {salesStory.project.progress}%</small>
+              <div
+                className="innov-sales-tour__progress"
+                role="progressbar"
+                aria-label={`Avance del proyecto ${salesStory.project.name}`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={salesStory.project.progress}
+              >
+                <span style={{ width: `${salesStory.project.progress}%` }} />
+              </div>
+            </div>
+          </header>
+
+          <ol className="innov-sales-tour__steps">
+            <li>
+              <Link to={`/clientes${salesStoryQuery}`} aria-label="Paso 1: abrir cliente y CRM">
+                <span className="innov-sales-tour__number">01</span>
+                <span className="innov-sales-tour__step-copy">
+                  <small>RELACIÓN</small>
+                  <strong>Cliente y CRM</strong>
+                  <span>Contexto, contactos y seguimiento.</span>
+                </span>
+                <Users size={17} aria-hidden="true" />
+              </Link>
+            </li>
+            <li>
+              <Link
+                to={`/oportunidades${salesStoryQuery}`}
+                aria-label="Paso 2: abrir oportunidad comercial"
+              >
+                <span className="innov-sales-tour__number">02</span>
+                <span className="innov-sales-tour__step-copy">
+                  <small>PIPELINE</small>
+                  <strong>Oportunidad</strong>
+                  <span>{salesStory.opportunity.title}</span>
+                </span>
+                <Target size={17} aria-hidden="true" />
+              </Link>
+            </li>
+            <li>
+              <Link
+                to={`/presupuestos${salesStoryQuery}`}
+                aria-label="Paso 3: abrir presupuesto aprobado"
+              >
+                <span className="innov-sales-tour__number">03</span>
+                <span className="innov-sales-tour__step-copy">
+                  <small>PROPUESTA</small>
+                  <strong>Presupuesto</strong>
+                  <span>{salesStory.quote.quoteNumber} · aprobado</span>
+                </span>
+                <FileText size={17} aria-hidden="true" />
+              </Link>
+            </li>
+            <li>
+              <Link to={`/contratos${salesStoryQuery}`} aria-label="Paso 4: abrir contrato vigente">
+                <span className="innov-sales-tour__number">04</span>
+                <span className="innov-sales-tour__step-copy">
+                  <small>ACUERDO</small>
+                  <strong>Contrato</strong>
+                  <span>{salesStory.contract.contractNumber} · vigente</span>
+                </span>
+                <FileSignature size={17} aria-hidden="true" />
+              </Link>
+            </li>
+            <li>
+              <Link
+                to={`/proyectos${salesStoryQuery}`}
+                aria-label="Paso 5: abrir proyecto en ejecución"
+              >
+                <span className="innov-sales-tour__number">05</span>
+                <span className="innov-sales-tour__step-copy">
+                  <small>ENTREGA</small>
+                  <strong>Proyecto</strong>
+                  <span>{salesStory.project.progress}% de avance</span>
+                </span>
+                <FolderGit2 size={17} aria-hidden="true" />
+              </Link>
+            </li>
+          </ol>
+
+          <footer className="innov-sales-tour__footer">
+            <span>Los cambios de prueba son temporales y no se guardan.</span>
+            <Link to="/reportes">
+              Ver resultados en Reportes <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </footer>
+        </section>
+      )}
+
       {/* KPIs Operativos y Comerciales */}
       <section className="kpi-grid" aria-label="Métricas operativas">
         <StatCard
@@ -396,70 +536,91 @@ const InnovDayOneDashboard: FC = () => {
         />
       </section>
 
-      {/* Accesos rápidos */}
-      <section className="innov-checklist" aria-label="Circuito comercial INNOV">
-        <Link to="/clientes" className="innov-quick-card">
-          <div className="innov-quick-card__icon">
-            <Users size={18} aria-hidden="true" />
-          </div>
-          <div className="innov-quick-card__body">
-            <h3>1. Clientes y CRM</h3>
-            <p>Contactos, historial de interacciones y próximos seguimientos.</p>
-          </div>
-          <ArrowRight size={16} className="innov-quick-card__arrow" aria-hidden="true" />
-        </Link>
+      {/* Accesos rápidos para el tablero no-demo */}
+      {(import.meta.env.MODE !== 'demo' || !salesStory) && (
+        <section className="innov-checklist" aria-label="Circuito comercial INNOV">
+          <Link to="/clientes" className="innov-quick-card">
+            <div className="innov-quick-card__icon">
+              <Users size={18} aria-hidden="true" />
+            </div>
+            <div className="innov-quick-card__body">
+              <h3>1. Clientes y CRM</h3>
+              <p>Contactos, historial de interacciones y próximos seguimientos.</p>
+            </div>
+            <ArrowRight size={16} className="innov-quick-card__arrow" aria-hidden="true" />
+          </Link>
 
-        <Link to="/oportunidades" className="innov-quick-card">
-          <div className="innov-quick-card__icon">
-            <Target size={18} aria-hidden="true" />
-          </div>
-          <div className="innov-quick-card__body">
-            <h3>2. Oportunidades</h3>
-            <p>Pipeline Kanban y conversión directa a presupuesto.</p>
-          </div>
-          <ArrowRight size={16} className="innov-quick-card__arrow" aria-hidden="true" />
-        </Link>
+          <Link to="/oportunidades" className="innov-quick-card">
+            <div className="innov-quick-card__icon">
+              <Target size={18} aria-hidden="true" />
+            </div>
+            <div className="innov-quick-card__body">
+              <h3>2. Oportunidades</h3>
+              <p>Pipeline Kanban y conversión directa a presupuesto.</p>
+            </div>
+            <ArrowRight size={16} className="innov-quick-card__arrow" aria-hidden="true" />
+          </Link>
 
-        <Link to="/presupuestos" className="innov-quick-card">
-          <div className="innov-quick-card__icon">
-            <FileText size={18} aria-hidden="true" />
-          </div>
-          <div className="innov-quick-card__body">
-            <h3>3. Presupuestos PDF</h3>
-            <p>Emití PRE-001 y convertilos en contrato + proyecto sin duplicar carga.</p>
-          </div>
-          <ArrowRight size={16} className="innov-quick-card__arrow" aria-hidden="true" />
-        </Link>
+          <Link to="/presupuestos" className="innov-quick-card">
+            <div className="innov-quick-card__icon">
+              <FileText size={18} aria-hidden="true" />
+            </div>
+            <div className="innov-quick-card__body">
+              <h3>3. Presupuestos PDF</h3>
+              <p>Emití PRE-001 y convertilos en contrato + proyecto sin duplicar carga.</p>
+            </div>
+            <ArrowRight size={16} className="innov-quick-card__arrow" aria-hidden="true" />
+          </Link>
 
-        <Link to="/proyectos" className="innov-quick-card">
-          <div className="innov-quick-card__icon">
-            <FolderGit2 size={18} aria-hidden="true" />
-          </div>
-          <div className="innov-quick-card__body">
-            <h3>4. Proyectos</h3>
-            <p>Hitos, horas trabajadas, costos asociados y rentabilidad.</p>
-          </div>
-          <ArrowRight size={16} className="innov-quick-card__arrow" aria-hidden="true" />
-        </Link>
+          <Link to="/proyectos" className="innov-quick-card">
+            <div className="innov-quick-card__icon">
+              <FolderGit2 size={18} aria-hidden="true" />
+            </div>
+            <div className="innov-quick-card__body">
+              <h3>4. Proyectos</h3>
+              <p>Hitos, horas trabajadas, costos asociados y rentabilidad.</p>
+            </div>
+            <ArrowRight size={16} className="innov-quick-card__arrow" aria-hidden="true" />
+          </Link>
 
-        <Link to="/caja" className="innov-quick-card">
-          <div className="innov-quick-card__icon">
-            <Wallet size={18} aria-hidden="true" />
-          </div>
-          <div className="innov-quick-card__body">
-            <h3>5. Finanzas y Caja</h3>
-            <p>Cuentas ARS/USD, conversiones explícitas, cobros parciales y cierres.</p>
-          </div>
-          <ArrowRight size={16} className="innov-quick-card__arrow" aria-hidden="true" />
-        </Link>
-      </section>
+          <Link to="/caja" className="innov-quick-card">
+            <div className="innov-quick-card__icon">
+              <Wallet size={18} aria-hidden="true" />
+            </div>
+            <div className="innov-quick-card__body">
+              <h3>5. Finanzas y Caja</h3>
+              <p>Cuentas ARS/USD, conversiones explícitas, cobros parciales y cierres.</p>
+            </div>
+            <ArrowRight size={16} className="innov-quick-card__arrow" aria-hidden="true" />
+          </Link>
+        </section>
+      )}
+
+      <div className="dashboard__charts-row" aria-label="Gráficos profesionales del tablero">
+        <div className="dashboard__chart-main">
+          <Suspense fallback={<SkeletonLoader height="24rem" />}>
+            <SalesChart data={dashboardData?.salesSeries ?? []} isLoading={dashboardLoading} />
+          </Suspense>
+        </div>
+        <div className="dashboard__chart-side">
+          <Suspense fallback={<SkeletonLoader height="24rem" />}>
+            <TopProductsChart
+              products={dashboardData?.topProducts ?? []}
+              isLoading={dashboardLoading}
+            />
+          </Suspense>
+        </div>
+      </div>
 
       {/* Paneles de seguimiento y actividad real */}
       <div className="innov-dash-panels">
         <section className="innov-dash-panel" aria-label="Próximos vencimientos y tareas">
           <div className="innov-dash-panel__header">
             <h2 className="innov-dash-panel__title">
-              <CalendarClock size={15} style={{ marginRight: '0.35rem', verticalAlign: 'middle' }} />
+              <CalendarClock
+                size={15}
+                style={{ marginRight: '0.35rem', verticalAlign: 'middle' }}
+              />
               Próximos Vencimientos y Compromisos
             </h2>
             <Link to="/tareas" className="innov-dash-panel__link">
@@ -467,7 +628,9 @@ const InnovDayOneDashboard: FC = () => {
             </Link>
           </div>
           {upcomingDueDates.length === 0 ? (
-            <p className="innov-dash-panel__empty">Sin vencimientos ni tareas pendientes próximos.</p>
+            <p className="innov-dash-panel__empty">
+              Sin vencimientos ni tareas pendientes próximos.
+            </p>
           ) : (
             <ul className="innov-dash-list">
               {upcomingDueDates.map(item => (
@@ -552,7 +715,10 @@ const InnovDayOneDashboard: FC = () => {
         <section className="innov-dash-panel" aria-label="Contratos y actividad reciente">
           <div className="innov-dash-panel__header">
             <h2 className="innov-dash-panel__title">
-              <FileSignature size={15} style={{ marginRight: '0.35rem', verticalAlign: 'middle' }} />
+              <FileSignature
+                size={15}
+                style={{ marginRight: '0.35rem', verticalAlign: 'middle' }}
+              />
               Actividad y Contratos Recientes
             </h2>
             <Link to="/contratos" className="innov-dash-panel__link">
@@ -560,7 +726,9 @@ const InnovDayOneDashboard: FC = () => {
             </Link>
           </div>
           {contracts.length === 0 && recentActivity.length === 0 ? (
-            <p className="innov-dash-panel__empty">Sin contratos ni actividad registrada todavía.</p>
+            <p className="innov-dash-panel__empty">
+              Sin contratos ni actividad registrada todavía.
+            </p>
           ) : (
             <ul className="innov-dash-list">
               {contracts.slice(0, 3).map(c => {

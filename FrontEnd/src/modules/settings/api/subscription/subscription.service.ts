@@ -66,7 +66,7 @@ export async function getInvoicesPage(
   const pageDTO = await httpClient.request<InvoicesPageDTO>({
     method: 'GET',
     path: '/settings/invoices',
-    params: { empresaId: query.filters.empresaId, page: query.page, pageSize: query.pageSize },
+    params: { page: query.page, pageSize: query.pageSize },
     signal,
     mock: () => resolveMockInvoicesPage(query),
   })
@@ -84,14 +84,13 @@ export async function getInvoicesPage(
 // de orden que getInvoicesPage, no duplicada) — sin filtros propios
 // (InvoicesQueryFilters solo tiene empresaId).
 export async function exportInvoices(
-  filters: InvoicesQueryFilters,
+  _filters: InvoicesQueryFilters,
   sort?: { field: InvoicesSortField; direction: 'asc' | 'desc' }
 ): Promise<ExportResult<InvoiceRecord>> {
   return httpClient
     .request<ExportResult<InvoiceRecordDTO>>({
       method: 'GET',
       path: '/settings/invoices/export',
-      params: { empresaId: filters.empresaId },
       mock: () => {
         const direction = sort?.direction ?? 'desc'
         const sorted = [...invoicesDTOStore].sort((a, b) => {

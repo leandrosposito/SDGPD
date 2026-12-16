@@ -35,7 +35,7 @@ describe('Argon2id runtime compatibility', () => {
 describe('RemotePasswordHasher', () => {
   it('signs the exact JSON request and validates the hasher response', async () => {
     const phc = await hashPassword(password)
-    const fetchMock = vi.fn(async (_input: unknown, init?: { body?: unknown; headers?: Record<string, string> }) => {
+    const fetchMock = vi.fn((_input: unknown, init?: { body?: unknown; headers?: Record<string, string> }) => {
       const body = String(init?.body)
       const headers = init?.headers ?? {}
       const timestamp = headers['x-sgpi-timestamp']
@@ -54,7 +54,7 @@ describe('RemotePasswordHasher', () => {
   })
 
   it('surfaces remote service failures without returning a successful fallback', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })))
+    vi.stubGlobal('fetch', vi.fn(() => new Response(null, { status: 503 })))
     const hasher = new RemotePasswordHasher('https://project.supabase.co/functions/v1/password-hasher', keyBase64Url)
 
     await expect(hasher.verify('$argon2id$hash', password)).rejects.toThrow('HTTP 503')

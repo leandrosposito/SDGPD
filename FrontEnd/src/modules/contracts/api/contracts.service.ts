@@ -90,7 +90,6 @@ export async function getContractsPage(
     service: 'innov',
     path: '/innov/contracts',
     params: {
-      empresaId: query.filters.empresaId,
       search: query.filters.search,
       status: query.filters.status,
       type: query.filters.type,
@@ -126,7 +125,6 @@ export async function exportContracts(
     method: 'GET',
     path: '/contracts/export',
     params: {
-      empresaId: filters.empresaId,
       search: filters.search,
       status: filters.status,
       type: filters.type,
@@ -149,14 +147,14 @@ function nextContractNumber(): string {
 }
 
 export async function createContract(
-  empresaId: string,
+  _empresaId: string,
   input: ContractFormInput
 ): Promise<Contract> {
   return httpClient.request<Contract>({
     method: 'POST',
     service: 'innov',
     path: '/innov/contracts',
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       if (!input.title.trim()) {
         throw new ApiError(400, 'CLIENT_ERROR', 'El título del contrato es obligatorio.')
@@ -206,7 +204,7 @@ export async function createContract(
 }
 
 export async function updateContract(
-  empresaId: string,
+  _empresaId: string,
   contractId: string,
   input: ContractFormInput
 ): Promise<Contract> {
@@ -214,7 +212,7 @@ export async function updateContract(
     method: 'PUT',
     service: 'innov',
     path: `/innov/contracts/${contractId}`,
-    body: { empresaId, ...input },
+    body: input,
     mock: () => {
       const existing = findContract(contractId)
       if (!existing) {
@@ -265,7 +263,7 @@ export async function updateContract(
 }
 
 export async function updateContractStatus(
-  empresaId: string,
+  _empresaId: string,
   contractId: string,
   status: ContractStatus
 ): Promise<Contract> {
@@ -273,7 +271,7 @@ export async function updateContractStatus(
     method: 'PATCH',
     service: 'innov',
     path: `/innov/contracts/${contractId}/status`,
-    body: { empresaId, status },
+    body: { status },
     mock: () => {
       const existing = findContract(contractId)
       if (!existing) {
@@ -291,7 +289,7 @@ export async function updateContractStatus(
 }
 
 export async function registerContractAcceptance(
-  empresaId: string,
+  _empresaId: string,
   contractId: string,
   acceptedBy: string,
   method: string,
@@ -301,7 +299,7 @@ export async function registerContractAcceptance(
     method: 'POST',
     service: 'innov',
     path: `/innov/contracts/${contractId}/acceptance`,
-    body: { empresaId, acceptedBy, method, note },
+    body: { acceptedBy, method, note },
     mock: () => {
       const existing = findContract(contractId)
       if (!existing) throw new ApiError(404, 'CLIENT_ERROR', 'Contrato no encontrado.')

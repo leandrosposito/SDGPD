@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState, type FC } from 'react'
-import { FolderGit2, Plus, Search } from 'lucide-react'
+import {
+  ArrowUpRight,
+  CalendarDays,
+  FileText,
+  FolderGit2,
+  LayoutGrid,
+  List,
+  Plus,
+  Search,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import type {
   Project,
@@ -34,11 +43,7 @@ import {
   type ProjectsQueryFilters,
   type ProjectsSortField,
 } from './api/projects.service'
-import {
-  isProjectStatus,
-  PROJECT_STATUS_META,
-  PROJECT_STATUS_ORDER,
-} from './projectStatusLabels'
+import { isProjectStatus, PROJECT_STATUS_META, PROJECT_STATUS_ORDER } from './projectStatusLabels'
 import { ProjectFormModal } from './components/ProjectFormModal'
 import { ProjectDetailPanel } from './components/ProjectDetailPanel'
 import './ProjectsPage.css'
@@ -63,6 +68,7 @@ export const ProjectsPage: FC = () => {
   const [editingProject, setEditingProject] = useState<Project | null>(null)
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
 
   const urlState = useUrlListState<ProjectsSortField, 'q' | 'status'>({
     sortFields: ['code', 'name', 'targetDate', 'budget'],
@@ -184,7 +190,14 @@ export const ProjectsPage: FC = () => {
   ) {
     if (!empresaId) return
     try {
-      const updated = await addProjectTimeEntry(empresaId, projectId, hours, person, description, date)
+      const updated = await addProjectTimeEntry(
+        empresaId,
+        projectId,
+        hours,
+        person,
+        description,
+        date
+      )
       setSelectedProject(updated)
       toast.success('Horas registradas.')
       refetch()
@@ -202,7 +215,14 @@ export const ProjectsPage: FC = () => {
   ) {
     if (!empresaId) return
     try {
-      const updated = await addProjectCostEntry(empresaId, projectId, concept, amount, currency, date)
+      const updated = await addProjectCostEntry(
+        empresaId,
+        projectId,
+        concept,
+        amount,
+        currency,
+        date
+      )
       setSelectedProject(updated)
       toast.success('Costo registrado.')
       refetch()
@@ -241,6 +261,14 @@ export const ProjectsPage: FC = () => {
 
   const hasAnyProjects = (aggregates?.total ?? 0) > 0
 
+  function formatProjectDate(value: string) {
+    return new Date(`${value}T12:00:00`).toLocaleDateString('es-AR', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
+  }
+
   return (
     <div className="innov-module-page page-enter">
       <header className="page-header">
@@ -251,6 +279,26 @@ export const ProjectsPage: FC = () => {
           </p>
         </div>
         <div className="innov-module-actions">
+          <div className="projects-view-toggle" role="group" aria-label="Vista de proyectos">
+            <button
+              type="button"
+              className={`client-modal-btn ${viewMode === 'cards' ? 'client-modal-btn--primary' : 'client-modal-btn--outline'}`}
+              onClick={() => setViewMode('cards')}
+              aria-pressed={viewMode === 'cards'}
+            >
+              <LayoutGrid size={15} aria-hidden="true" />
+              Tarjetas
+            </button>
+            <button
+              type="button"
+              className={`client-modal-btn ${viewMode === 'table' ? 'client-modal-btn--primary' : 'client-modal-btn--outline'}`}
+              onClick={() => setViewMode('table')}
+              aria-pressed={viewMode === 'table'}
+            >
+              <List size={15} aria-hidden="true" />
+              Tabla
+            </button>
+          </div>
           <ExportButton
             fileNamePrefix="proyectos-innov"
             columns={exportColumns}
@@ -268,20 +316,24 @@ export const ProjectsPage: FC = () => {
         </div>
       </header>
 
-      <div className="innov-kpi-strip" role="list" aria-label="Resumen de proyectos">
-        <div className="innov-kpi-mini" role="listitem">
+      <div
+        className="innov-kpi-strip projects-kpi-strip"
+        role="list"
+        aria-label="Resumen de proyectos"
+      >
+        <div className="innov-kpi-mini projects-kpi" data-tone="primary" role="listitem">
           <span className="innov-kpi-mini__label">Total Proyectos</span>
           <span className="innov-kpi-mini__value">{aggregates?.total ?? 0}</span>
         </div>
-        <div className="innov-kpi-mini" role="listitem">
+        <div className="innov-kpi-mini projects-kpi" data-tone="accent" role="listitem">
           <span className="innov-kpi-mini__label">En Curso</span>
           <span className="innov-kpi-mini__value">{aggregates?.inProgress ?? 0}</span>
         </div>
-        <div className="innov-kpi-mini" role="listitem">
+        <div className="innov-kpi-mini projects-kpi" data-tone="warning" role="listitem">
           <span className="innov-kpi-mini__label">En Revisión / QA</span>
           <span className="innov-kpi-mini__value">{aggregates?.qaReview ?? 0}</span>
         </div>
-        <div className="innov-kpi-mini" role="listitem">
+        <div className="innov-kpi-mini projects-kpi" data-tone="success" role="listitem">
           <span className="innov-kpi-mini__label">Entregados</span>
           <span className="innov-kpi-mini__value">{aggregates?.delivered ?? 0}</span>
         </div>
@@ -338,78 +390,173 @@ export const ProjectsPage: FC = () => {
         </div>
       ) : (
         <ErrorBoundary
-          fallbackTitle="Error al mostrar la tabla de proyectos."
+          fallbackTitle="Error al mostrar los proyectos."
           fallbackMessage="Reintentá o volvé al inicio."
         >
-          <FetchingOverlay isFetching={isFetching}>
-            <Table
-              data={projects}
-              keyExtractor={p => p.id}
-              emptyMessage="No hay proyectos que coincidan con la búsqueda."
-              columns={[
-                {
-                  header: 'Código',
-                  accessor: row => <span className="font-mono text-xs">{row.code}</span>,
-                },
-                {
-                  header: 'Proyecto',
-                  accessor: row => (
-                    <div className="innov-cell-stack">
-                      <span className="font-medium">{row.name}</span>
-                      <span className="innov-cell-sub">{row.stack || 'Stack a definir'}</span>
-                    </div>
-                  ),
-                },
-                {
-                  header: 'Cliente',
-                  accessor: 'clientName',
-                },
-                {
-                  header: 'Licencia',
-                  accessor: row => <span className="font-mono text-xs">{row.license}</span>,
-                },
-                {
-                  header: 'Presupuesto',
-                  align: 'right',
-                  accessor: row => `${row.currency} ${row.budget.toLocaleString('es-AR')}`,
-                },
-                {
-                  header: 'Avance',
-                  accessor: row => (
-                    <div className="innov-progress">
-                      <div className="innov-progress__track">
-                        <div
-                          className="innov-progress__fill"
-                          style={{ width: `${row.progress}%` }}
-                        />
-                      </div>
-                      <span className="innov-progress__label">{row.progress}%</span>
-                    </div>
-                  ),
-                },
-                {
-                  header: 'Estado',
-                  accessor: row => {
-                    const meta = PROJECT_STATUS_META[row.status]
-                    return <Badge label={meta.label} variant={meta.variant} />
+          {viewMode === 'cards' ? (
+            <FetchingOverlay isFetching={isFetching}>
+              {projects.length === 0 ? (
+                <div className="table-empty">No hay proyectos que coincidan con la búsqueda.</div>
+              ) : (
+                <div className="projects-card-grid" aria-label="Proyectos de software">
+                  {projects.map(project => {
+                    const statusMeta = PROJECT_STATUS_META[project.status]
+                    return (
+                      <article
+                        key={project.id}
+                        className="project-card"
+                        data-status={project.status}
+                      >
+                        <div className="project-card__header">
+                          <span className="project-card__code">
+                            <FolderGit2 size={16} aria-hidden="true" />
+                            {project.code}
+                          </span>
+                          <Badge label={statusMeta.label} variant={statusMeta.variant} />
+                        </div>
+                        <div className="project-card__content">
+                          <h3 className="project-card__title">{project.name}</h3>
+                          <p className="project-card__client">{project.clientName}</p>
+                          <p className="project-card__stack">
+                            {project.stack || 'Stack a definir'}
+                          </p>
+                          <div className="project-card__progress">
+                            <div className="project-card__progress-heading">
+                              <span>Avance del proyecto</span>
+                              <strong>{project.progress}%</strong>
+                            </div>
+                            <div
+                              className="project-card__progress-track"
+                              role="progressbar"
+                              aria-label={`Avance de ${project.name}`}
+                              aria-valuenow={project.progress}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                            >
+                              <div
+                                className="project-card__progress-fill"
+                                style={{ width: `${project.progress}%` }}
+                              />
+                            </div>
+                          </div>
+                          <div className="project-card__details">
+                            <div className="project-card__budget">
+                              <span>Presupuesto</span>
+                              <strong>
+                                {project.currency}{' '}
+                                {project.budget.toLocaleString('es-AR', {
+                                  minimumFractionDigits: 0,
+                                  maximumFractionDigits: 2,
+                                })}
+                              </strong>
+                            </div>
+                            <div className="project-card__delivery">
+                              <CalendarDays size={15} aria-hidden="true" />
+                              <span>
+                                Entrega estimada
+                                <strong>{formatProjectDate(project.targetDate)}</strong>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="project-card__footer">
+                          <span className="project-card__contract">
+                            {project.contractNumber ? (
+                              <>
+                                <FileText size={14} aria-hidden="true" />
+                                {project.contractNumber}
+                              </>
+                            ) : (
+                              'Sin contrato asociado'
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            className="project-card__action"
+                            onClick={() => openDetail(project)}
+                            aria-label={`Ver detalle de ${project.name}`}
+                          >
+                            Ver proyecto
+                            <ArrowUpRight size={15} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </FetchingOverlay>
+          ) : (
+            <FetchingOverlay isFetching={isFetching}>
+              <Table
+                data={projects}
+                keyExtractor={p => p.id}
+                emptyMessage="No hay proyectos que coincidan con la búsqueda."
+                columns={[
+                  {
+                    header: 'Código',
+                    accessor: row => <span className="font-mono text-xs">{row.code}</span>,
                   },
-                },
-                {
-                  header: 'Acciones',
-                  align: 'right',
-                  accessor: row => (
-                    <button
-                      type="button"
-                      className="innov-row-btn"
-                      onClick={() => openDetail(row)}
-                    >
-                      Ver detalle
-                    </button>
-                  ),
-                },
-              ]}
-            />
-          </FetchingOverlay>
+                  {
+                    header: 'Proyecto',
+                    accessor: row => (
+                      <div className="innov-cell-stack">
+                        <span className="font-medium">{row.name}</span>
+                        <span className="innov-cell-sub">{row.stack || 'Stack a definir'}</span>
+                      </div>
+                    ),
+                  },
+                  {
+                    header: 'Cliente',
+                    accessor: 'clientName',
+                  },
+                  {
+                    header: 'Licencia',
+                    accessor: row => <span className="font-mono text-xs">{row.license}</span>,
+                  },
+                  {
+                    header: 'Presupuesto',
+                    align: 'right',
+                    accessor: row => `${row.currency} ${row.budget.toLocaleString('es-AR')}`,
+                  },
+                  {
+                    header: 'Avance',
+                    accessor: row => (
+                      <div className="innov-progress">
+                        <div className="innov-progress__track">
+                          <div
+                            className="innov-progress__fill"
+                            style={{ width: `${row.progress}%` }}
+                          />
+                        </div>
+                        <span className="innov-progress__label">{row.progress}%</span>
+                      </div>
+                    ),
+                  },
+                  {
+                    header: 'Estado',
+                    accessor: row => {
+                      const meta = PROJECT_STATUS_META[row.status]
+                      return <Badge label={meta.label} variant={meta.variant} />
+                    },
+                  },
+                  {
+                    header: 'Acciones',
+                    align: 'right',
+                    accessor: row => (
+                      <button
+                        type="button"
+                        className="innov-row-btn"
+                        onClick={() => openDetail(row)}
+                      >
+                        Ver detalle
+                      </button>
+                    ),
+                  },
+                ]}
+              />
+            </FetchingOverlay>
+          )}
           <Pagination
             currentPage={page}
             totalPages={totalPages}

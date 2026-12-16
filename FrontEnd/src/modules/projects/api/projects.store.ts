@@ -1,5 +1,6 @@
 import type { Project } from '@/shared/types/project.types'
 import { readPersisted, writePersisted } from '@/shared/utils/localPersistence'
+import { INNOV_DEMO_PROJECTS } from '@/data/mock/innovDemo.data'
 
 // ============================================================
 // projects.store — Fuente de verdad de proyectos (Dia 1 INNOV).
@@ -8,7 +9,10 @@ import { readPersisted, writePersisted } from '@/shared/utils/localPersistence'
 
 const STORAGE_KEY = 'projects'
 
-let projectsStore: Project[] = readPersisted<Project[]>(STORAGE_KEY, [])
+let projectsStore: Project[] = readPersisted<Project[]>(
+  STORAGE_KEY,
+  structuredClone(INNOV_DEMO_PROJECTS)
+)
 
 export function listProjects(): Project[] {
   return projectsStore

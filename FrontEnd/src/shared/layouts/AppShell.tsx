@@ -39,12 +39,6 @@ export const AppShell: FC<AppShellProps> = ({ onRefresh }) => {
       <Sidebar isCollapsed={isSidebarCollapsed} onToggleCollapse={handleToggleCollapse} />
 
       <div className="app-shell__main">
-        {import.meta.env.MODE === 'demo' && (
-          <div className="app-shell__demo-banner" role="note">
-            DEMO PUBLICA · Datos ficticios: no ingreses informacion real. No se conecta a servicios
-            ni bases de datos de produccion.
-          </div>
-        )}
         <Header onRefresh={onRefresh} />
         <main id="main-content" className="app-shell__content" tabIndex={-1}>
           {/* Boundary por ruta (D4, DECISIONES_TECNICAS.md): un modulo

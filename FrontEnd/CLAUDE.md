@@ -10,7 +10,9 @@ The frontend runs on mock data (`src/data/mock/`) except for the services declar
 
 Day-to-day commands still run from this directory (`FrontEnd/`), or from the root with `-w distribuidoragestion`:
 
-- `npm run dev` — start Vite dev server (proxies `/api` to the backend, see below)
+- `npm run dev:real` — start real frontend without the Cloudflare Worker plugin; Vite proxies `/api` to Nest
+- `npm run dev:demo` — start the isolated mock demo with Cloudflare's local runtime
+- `npm run dev` — start Vite with the default Cloudflare Worker configuration
 - `npm run typecheck` — `tsc -b`
 - `npm run build` — type-check (`tsc -b`) then production build
 - `npm run lint` — ESLint over the whole project

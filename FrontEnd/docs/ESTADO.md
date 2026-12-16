@@ -1,5 +1,15 @@
 # Estado — SDGPD Frontend
 
+## Actualización 2026-12-16 — preparación de producción INNOV
+
+- Rama de trabajo: `produccion-innov-2026-12-16`; etiqueta base: `pre-produccion-innov-2026-12-16`.
+- Base `sdgpd`: las 26 migraciones están aplicadas. RLS sin políticas inseguras en `current_setting`.
+- Backend levantado y `/api/health` respondió `{"status":"ok","database":"ok"}`.
+- Los requests HTTP de los módulos INNOV dejaron de transportar `empresaId`; el tenant sale de la sesión.
+- Typecheck, lint, build, 13 tests unitarios del backend y 77 tests de contratos aprobados.
+- El bootstrap no se completó porque `INITIAL_ADMIN_PASSWORD` tiene 9 caracteres; la política exige 12. La base sigue vacía y no recibió datos demo.
+- Pendiente manual antes del despliegue: cambiar la contraseña inicial, ejecutar el bootstrap, cargar los secretos en Cloudflare y desplegar API + frontend.
+
 **Corresponde a: 2026-11-25 (cierre de ADR-016 punto 3 y arrastre del frontend de BE-3, rama `avance-be3`, ver la primera sección); el resto, 2026-10-09, rama `lean` (hasta `sesion-be1c-2026-10-09` incluida — BE-1c, los dos MEDIO de BE-1b, ver `BackEnd/docs/reportes/REPORTE_2026-10-10_be1c.md`; BE-1b, conexión del frontend a la autenticación, ver `REPORTE_2026-10-09_be1b.md`; backend BE-1a, ver `REPORTE_2026-10-09_be1a.md`; frontend Tanda 25, ver `docs/historial/reportes/REPORTE_2026-10-09_tanda25.md`; Tandas 23/24, ver `REPORTE_2026-10-09_tandas23-24.md`, y Tanda 22, ver `REPORTE_2026-10-09_tanda22.md`; backend BE-0b, ver `docs/historial/reportes/REPORTE_2026-10-09.md`, y BE-0a, ver `REPORTE_2026-10-08.md`; Tandas 17-21 en `REPORTE_2026-10-07.md` y `REPORTE_2026-10-07b.md`).** Este es el único snapshot vigente del proyecto — reemplaza a `docs/historial/auditorias/AUDIT_00_RESUMEN.md` (que quedó fijado al 2026-09-06 y ya no describe el estado real) como lectura de entrada. **Reescribilo al cerrar cada sesión** — no alcanza con dejar el `REPORTE_<fecha>.md`, ese documenta lo que se hizo, este documenta dónde está el proyecto AHORA.
 
 ## Actualización 2026-12-14 — preparación de SDPI

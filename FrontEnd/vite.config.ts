@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
-  plugins: [cloudflare(), react()],
+  // El modo real usa el proxy de Vite hacia Nest; no inicia un Worker
+  // que intercepte /api y requiera el service binding de Cloudflare.
+  plugins: [...(mode === 'real' ? [] : [cloudflare()]), react()],
   server: {
     fs: {
       // Permite resolver ../packages/contracts/src incluso si vite corre directo desde FrontEnd/.

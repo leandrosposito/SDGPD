@@ -21,10 +21,11 @@ import {
   innovQuotes,
   innovTasks,
 } from '../db/schema/index.ts'
-import { BusinessRuleError, ConflictError, NotFoundError } from '../http/errors.ts'
+import { NotFoundError } from '../http/errors.ts'
 import { ZodValidationPipe } from '../http/zod-validation.pipe.ts'
 import { EnvCommunicationsAdapter } from './adapters/communications.port.ts'
 import { StorageReadinessAdapter } from './adapters/storage.port.ts'
+import { assertQuoteConvertible } from './quote-conversion.ts'
 
 const opportunityEntity = auditedEntity(innovOpportunities, 'innov-opportunity')
 const quoteEntity = auditedEntity(innovQuotes, 'innov-quote')
@@ -589,12 +590,7 @@ export class InnovController {
     return this.database.command(actor, async cmd => {
       const quote = (await cmd.select().from(innovQuotes).where(eq(innovQuotes.id, id)))[0]
       if (!quote) throw new NotFoundError('innov-quote')
-      if (quote.convertedContractId || quote.convertedProjectId) {
-        throw new ConflictError(
-          'quote-already-converted',
-          'Este presupuesto ya fue convertido en contrato y proyecto.'
-        )
-      }
+      assertQuoteConvertible(quote)
       const contractId = `ctr-${Date.now()}`
       const projectId = `prj-${Date.now()}`
       const nowIso = new Date().toISOString()

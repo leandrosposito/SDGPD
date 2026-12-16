@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState, type FC } from 'react'
-import { FileSignature, Plus, Search } from 'lucide-react'
+import {
+  ArrowUpRight,
+  CalendarDays,
+  FileSignature,
+  FileText,
+  LayoutGrid,
+  List,
+  Plus,
+  Search,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import type { Contract, ContractFormInput, ContractStatus } from '@/shared/types/contract.types'
 import { usePagedQuery } from '@/shared/hooks/usePagedQuery'
@@ -61,6 +70,7 @@ export const ContractsPage: FC = () => {
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
   const [isDocumentOpen, setIsDocumentOpen] = useState(false)
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
 
   const urlState = useUrlListState<ContractsSortField, 'q' | 'status' | 'type'>({
     sortFields: ['contractNumber', 'title', 'startDate', 'amount'],
@@ -183,6 +193,14 @@ export const ContractsPage: FC = () => {
 
   const hasAnyContracts = (aggregates?.total ?? 0) > 0
 
+  function formatContractDate(value: string) {
+    return new Date(`${value}T12:00:00`).toLocaleDateString('es-AR', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
+  }
+
   return (
     <div className="innov-module-page page-enter">
       <header className="page-header">
@@ -193,6 +211,26 @@ export const ContractsPage: FC = () => {
           </p>
         </div>
         <div className="innov-module-actions">
+          <div className="contracts-view-toggle" role="group" aria-label="Vista de contratos">
+            <button
+              type="button"
+              className={`client-modal-btn ${viewMode === 'cards' ? 'client-modal-btn--primary' : 'client-modal-btn--outline'}`}
+              onClick={() => setViewMode('cards')}
+              aria-pressed={viewMode === 'cards'}
+            >
+              <LayoutGrid size={15} aria-hidden="true" />
+              Tarjetas
+            </button>
+            <button
+              type="button"
+              className={`client-modal-btn ${viewMode === 'table' ? 'client-modal-btn--primary' : 'client-modal-btn--outline'}`}
+              onClick={() => setViewMode('table')}
+              aria-pressed={viewMode === 'table'}
+            >
+              <List size={15} aria-hidden="true" />
+              Tabla
+            </button>
+          </div>
           <ExportButton
             fileNamePrefix="contratos-innov"
             columns={exportColumns}
@@ -210,20 +248,24 @@ export const ContractsPage: FC = () => {
         </div>
       </header>
 
-      <div className="innov-kpi-strip" role="list" aria-label="Resumen de contratos">
-        <div className="innov-kpi-mini" role="listitem">
+      <div
+        className="innov-kpi-strip contracts-kpi-strip"
+        role="list"
+        aria-label="Resumen de contratos"
+      >
+        <div className="innov-kpi-mini contracts-kpi" data-tone="primary" role="listitem">
           <span className="innov-kpi-mini__label">Total Contratos</span>
           <span className="innov-kpi-mini__value">{aggregates?.total ?? 0}</span>
         </div>
-        <div className="innov-kpi-mini" role="listitem">
+        <div className="innov-kpi-mini contracts-kpi" data-tone="success" role="listitem">
           <span className="innov-kpi-mini__label">Vigentes / Firmados</span>
           <span className="innov-kpi-mini__value">{aggregates?.activeOrSigned ?? 0}</span>
         </div>
-        <div className="innov-kpi-mini" role="listitem">
+        <div className="innov-kpi-mini contracts-kpi" data-tone="info" role="listitem">
           <span className="innov-kpi-mini__label">Borrador / Enviados</span>
           <span className="innov-kpi-mini__value">{aggregates?.pendingSignature ?? 0}</span>
         </div>
-        <div className="innov-kpi-mini" role="listitem">
+        <div className="innov-kpi-mini contracts-kpi" data-tone="muted" role="listitem">
           <span className="innov-kpi-mini__label">Finalizados</span>
           <span className="innov-kpi-mini__value">{aggregates?.completed ?? 0}</span>
         </div>
@@ -279,8 +321,8 @@ export const ContractsPage: FC = () => {
           </div>
           <h3 className="innov-empty-state__title">Todavía no tenés contratos cargados</h3>
           <p className="innov-empty-state__desc">
-            Registrá tus propuestas enviadas, acuerdos firmados, licencias open source y
-            condiciones de pago para tener todo ordenado desde tu primer cliente.
+            Registrá tus propuestas enviadas, acuerdos firmados, licencias open source y condiciones
+            de pago para tener todo ordenado desde tu primer cliente.
           </p>
           <button
             type="button"
@@ -293,73 +335,152 @@ export const ContractsPage: FC = () => {
         </div>
       ) : (
         <ErrorBoundary
-          fallbackTitle="Error al mostrar la tabla de contratos."
+          fallbackTitle="Error al mostrar los contratos."
           fallbackMessage="Reintentá o volvé al inicio."
         >
-          <FetchingOverlay isFetching={isFetching}>
-            <Table
-              data={contracts}
-              keyExtractor={c => c.id}
-              emptyMessage="No hay contratos que coincidan con la búsqueda."
-              columns={[
-                {
-                  header: 'Número',
-                  accessor: row => <span className="font-mono text-xs">{row.contractNumber}</span>,
-                },
-                {
-                  header: 'Contrato',
-                  accessor: row => (
-                    <div className="innov-cell-stack">
-                      <span className="font-medium">{row.title}</span>
-                      <span className="innov-cell-sub">{CONTRACT_TYPE_LABEL[row.type]}</span>
-                    </div>
-                  ),
-                },
-                {
-                  header: 'Cliente',
-                  accessor: 'clientName',
-                },
-                {
-                  header: 'Proyecto',
-                  accessor: row => row.projectName || '—',
-                },
-                {
-                  header: 'Monto',
-                  align: 'right',
-                  accessor: row => (
-                    <div className="innov-cell-stack">
-                      <span>
-                        {row.currency} {row.amount.toLocaleString('es-AR')}
-                      </span>
-                      <span className="innov-cell-sub">
-                        {CONTRACT_BILLING_LABEL[row.billingCycle]}
-                      </span>
-                    </div>
-                  ),
-                },
-                {
-                  header: 'Estado',
-                  accessor: row => {
-                    const meta = CONTRACT_STATUS_META[row.status]
-                    return <Badge label={meta.label} variant={meta.variant} />
+          {viewMode === 'cards' ? (
+            <FetchingOverlay isFetching={isFetching}>
+              {contracts.length === 0 ? (
+                <div className="table-empty">No hay contratos que coincidan con la búsqueda.</div>
+              ) : (
+                <div className="contracts-card-grid" aria-label="Contratos comerciales">
+                  {contracts.map(contract => {
+                    const statusMeta = CONTRACT_STATUS_META[contract.status]
+                    return (
+                      <article
+                        key={contract.id}
+                        className="contract-card"
+                        data-status={contract.status}
+                      >
+                        <div className="contract-card__header">
+                          <span className="contract-card__number">
+                            <FileSignature size={16} aria-hidden="true" />
+                            {contract.contractNumber}
+                          </span>
+                          <Badge label={statusMeta.label} variant={statusMeta.variant} />
+                        </div>
+                        <div className="contract-card__content">
+                          <span className="contract-card__type">
+                            {CONTRACT_TYPE_LABEL[contract.type]}
+                          </span>
+                          <h3 className="contract-card__title">{contract.title}</h3>
+                          <p className="contract-card__client">{contract.clientName}</p>
+                          <div className="contract-card__amount">
+                            <span className="contract-card__amount-label">Monto acordado</span>
+                            <span className="contract-card__amount-value">
+                              {contract.currency}{' '}
+                              {contract.amount.toLocaleString('es-AR', {
+                                minimumFractionDigits: 0,
+                                maximumFractionDigits: 2,
+                              })}
+                            </span>
+                            <span className="contract-card__billing">
+                              {CONTRACT_BILLING_LABEL[contract.billingCycle]}
+                            </span>
+                          </div>
+                          <div className="contract-card__dates">
+                            <CalendarDays size={15} aria-hidden="true" />
+                            <span>
+                              {formatContractDate(contract.startDate)} —{' '}
+                              {formatContractDate(contract.endDate)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="contract-card__footer">
+                          <span className="contract-card__origin">
+                            {contract.quoteNumber ? (
+                              <>
+                                <FileText size={14} aria-hidden="true" />
+                                {contract.quoteNumber}
+                              </>
+                            ) : (
+                              'Sin presupuesto asociado'
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            className="contract-card__action"
+                            onClick={() => openDetail(contract)}
+                            aria-label={`Ver detalle de ${contract.contractNumber}`}
+                          >
+                            Ver contrato
+                            <ArrowUpRight size={15} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </FetchingOverlay>
+          ) : (
+            <FetchingOverlay isFetching={isFetching}>
+              <Table
+                data={contracts}
+                keyExtractor={c => c.id}
+                emptyMessage="No hay contratos que coincidan con la búsqueda."
+                columns={[
+                  {
+                    header: 'Número',
+                    accessor: row => (
+                      <span className="font-mono text-xs">{row.contractNumber}</span>
+                    ),
                   },
-                },
-                {
-                  header: 'Acciones',
-                  align: 'right',
-                  accessor: row => (
-                    <button
-                      type="button"
-                      className="innov-row-btn"
-                      onClick={() => openDetail(row)}
-                    >
-                      Ver detalle
-                    </button>
-                  ),
-                },
-              ]}
-            />
-          </FetchingOverlay>
+                  {
+                    header: 'Contrato',
+                    accessor: row => (
+                      <div className="innov-cell-stack">
+                        <span className="font-medium">{row.title}</span>
+                        <span className="innov-cell-sub">{CONTRACT_TYPE_LABEL[row.type]}</span>
+                      </div>
+                    ),
+                  },
+                  {
+                    header: 'Cliente',
+                    accessor: 'clientName',
+                  },
+                  {
+                    header: 'Proyecto',
+                    accessor: row => row.projectName || '—',
+                  },
+                  {
+                    header: 'Monto',
+                    align: 'right',
+                    accessor: row => (
+                      <div className="innov-cell-stack">
+                        <span>
+                          {row.currency} {row.amount.toLocaleString('es-AR')}
+                        </span>
+                        <span className="innov-cell-sub">
+                          {CONTRACT_BILLING_LABEL[row.billingCycle]}
+                        </span>
+                      </div>
+                    ),
+                  },
+                  {
+                    header: 'Estado',
+                    accessor: row => {
+                      const meta = CONTRACT_STATUS_META[row.status]
+                      return <Badge label={meta.label} variant={meta.variant} />
+                    },
+                  },
+                  {
+                    header: 'Acciones',
+                    align: 'right',
+                    accessor: row => (
+                      <button
+                        type="button"
+                        className="innov-row-btn"
+                        onClick={() => openDetail(row)}
+                      >
+                        Ver detalle
+                      </button>
+                    ),
+                  },
+                ]}
+              />
+            </FetchingOverlay>
+          )}
           <Pagination
             currentPage={page}
             totalPages={totalPages}

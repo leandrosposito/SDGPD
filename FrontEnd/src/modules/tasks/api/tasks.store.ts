@@ -1,9 +1,13 @@
 import type { TaskItem } from '@/shared/types/task.types'
 import { readPersisted, writePersisted } from '@/shared/utils/localPersistence'
+import { INNOV_DEMO_TASKS } from '@/data/mock/innovDemo.data'
 
 const STORAGE_KEY = 'tasks'
 
-let tasksStore: TaskItem[] = readPersisted<TaskItem[]>(STORAGE_KEY, [])
+let tasksStore: TaskItem[] = readPersisted<TaskItem[]>(
+  STORAGE_KEY,
+  structuredClone(INNOV_DEMO_TASKS)
+)
 
 export function listTasks(): TaskItem[] {
   return tasksStore
